@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, LockKeyhole, LogOut, RotateCcw, X } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, LoaderCircle, LockKeyhole, LogOut, RotateCcw, X } from "lucide-react";
 import { GoogleAuthProvider, getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from "firebase/auth";
 import { collection, doc, onSnapshot, runTransaction, type Transaction } from "firebase/firestore";
 import { connectFirebase } from "../lib/firebase";
@@ -14,6 +14,13 @@ type MonthData = { budget: number | null; days: Record<string, DayEntry> };
 type Modal = { kind: "budget" } | { kind: "day" | "spend"; date: Date };
 const empty: MonthData = { budget: null, days: {} };
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function withSavedDay(days: MonthData["days"], day: string, entry: DayEntry | null) {
+  const updated = { ...days };
+  if (entry === null) delete updated[day];
+  else updated[day] = entry;
+  return updated;
+}
 
 export default function Home() {
   const [firebase, setFirebase] = useState<Firebase | null>(null);
@@ -182,6 +189,7 @@ function Calendar({ firebase, user, today, month, online, navigate }: {
   function open(next: Modal) {
     setModal(next);
     setError("");
+    setStatus("");
     setNote("");
     setAmount(next.kind === "budget" && data.budget !== null ? (data.budget / 100).toFixed(2) : "");
   }
@@ -208,15 +216,24 @@ function Calendar({ firebase, user, today, month, online, navigate }: {
           if (value === null) transaction.delete(ref);
           else transaction.set(ref, typeof value === "number" ? { cents: value } : value);
         });
+        // Show the acknowledged write while the Firestore listeners catch up.
+        setRemote((current) => {
+          if (current?.key !== key) return current;
+          if (typeof value === "number") {
+            return current.budget === data.budget ? { ...current, budget: value } : current;
+          }
+          if (!day || !current.days) return current;
+          const before = data.days[day];
+          const latest = current.days[day];
+          if (latest?.cents !== before?.cents || latest?.note !== before?.note) return current;
+          return { ...current, days: withSavedDay(current.days, day, value) };
+        });
       } else {
         setPreview((current) => {
           const existing = current[key] ?? empty;
           if (typeof value === "number") return { ...current, [key]: { ...existing, budget: value } };
           if (!day) return current;
-          const days = { ...existing.days };
-          if (value === null) delete days[day];
-          else days[day] = value;
-          return { ...current, [key]: { ...existing, days } };
+          return { ...current, [key]: { ...existing, days: withSavedDay(existing.days, day, value) } };
         });
       }
       setStatus(day ? (value === null ? "Day reset." : "Day saved.") : "Budget saved.");
@@ -286,7 +303,9 @@ function Calendar({ firebase, user, today, month, online, navigate }: {
         </ul>
       </section>
       {!firebase && <p className="preview-hint">Connect Firebase to save your budget and entries across devices. Preview entries clear on refresh.</p>}
-      <span className="sr-only" role="status">{status}</span>
+      <p className="save-result" role="status">
+        {status && <><Check size={16} aria-hidden="true" /> {status}</>}
+      </p>
       <dialog className={modal?.kind === "budget" ? undefined : "day-dialog"} ref={dialog} aria-labelledby="dialog-title" onCancel={(event) => { event.preventDefault(); close(); }}
         onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
         {modal && <div className="dialog-content">
@@ -319,10 +338,12 @@ function Calendar({ firebase, user, today, month, online, navigate }: {
               {modal.kind === "spend" && <button className="button secondary" type="button" disabled={busy} onClick={() => {
                 setError(""); setModal({ kind: "day", date: modal.date });
               }}>Back</button>}
-              <button className="button primary" disabled={busy || !online}>{busy ? "Saving…" : modal.kind === "budget" ? "Confirm" : "Save spending"}</button>
+              <button className="button primary" disabled={busy || !online}>{modal.kind === "budget" ? "Confirm" : "Save spending"}</button>
             </div>
           </form>}
-          {busy && modal.kind === "day" && <p role="status">Saving…</p>}
+          <p className="saving-status" role="status">
+            {busy && <><LoaderCircle size={16} aria-hidden="true" /> Saving changes…</>}
+          </p>
           {error && <p className="form-error" role="alert">{error}</p>}
         </div>}
       </dialog>
