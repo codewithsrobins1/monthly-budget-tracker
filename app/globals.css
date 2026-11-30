@@ -88,6 +88,10 @@ h1, h2, p, dl, dd { margin: 0; }
 .sign-in .auth-status { min-height: 50px; display: grid; align-items: center; margin-top: 14px; }
 .google-button { width: 100%; min-height: 50px; margin-top: 14px; gap: 10px; border-color: #747775; border-radius: 13px; background: #fff; color: #1f1f1f; }
 .google-button:hover:enabled { background: #f9faf8; }
+.recovery-mark { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 18px; background: var(--forest); color: #fff; }
+.recovery-label { font-size: .875rem; font-weight: 700; }
+.recovery-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.recovery-actions a { text-decoration: none; }
 
 dialog { padding: 0; width: min(calc(100% - 28px), 430px); max-height: calc(100% - 28px); border: 1px solid var(--line); border-radius: 20px; color: var(--ink); background: #fffaf2; box-shadow: 0 20px 65px #14231840; }
 dialog::backdrop { background: #121c16a1; }

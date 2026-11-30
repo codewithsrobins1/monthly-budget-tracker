@@ -6,6 +6,7 @@ import { CalendarDays, Check, ChevronLeft, ChevronRight, LockKeyhole, LogOut, Ro
 import { GoogleAuthProvider, getRedirectResult, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from "firebase/auth";
 import { collection, doc, onSnapshot, runTransaction, type Transaction } from "firebase/firestore";
 import { connectFirebase } from "../lib/firebase";
+import { googleSignInNotice } from "../lib/auth-notice";
 import { dateKey, dateLabel, money, monthLabel, parseAmount, type DayEntry } from "../lib/budget";
 
 type Firebase = NonNullable<ReturnType<typeof connectFirebase>>;
@@ -51,8 +52,8 @@ export default function Home() {
         return;
       }
       if (services.authDomain === window.location.host) {
-        void getRedirectResult(services.auth).catch(() => {
-          setNotice("Google sign-in didn’t finish. Check your Firebase sign-in settings and try again.");
+        void getRedirectResult(services.auth).catch((error: unknown) => {
+          setNotice(googleSignInNotice(error));
         });
       }
       return onAuthStateChanged(services.auth, (account) => {
@@ -75,8 +76,8 @@ export default function Home() {
       const provider = new GoogleAuthProvider();
       if (firebase.authDomain === window.location.host) await signInWithRedirect(firebase.auth, provider);
       else await signInWithPopup(firebase.auth, provider);
-    } catch {
-      setNotice("Google sign-in didn’t finish. Try again and check that this domain is authorized in Firebase.");
+    } catch (error) {
+      setNotice(googleSignInNotice(error));
     } finally {
       setSigningIn(false);
     }
