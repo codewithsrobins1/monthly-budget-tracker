@@ -260,6 +260,9 @@ function Calendar({ firebase, user, today, month, online, navigate }: {
       <section className="summary" aria-label="Monthly budget">
         <p className="summary-label">Remaining Budget</p>
         <button className="button budget-button" disabled={!online || !loaded} onClick={() => open({ kind: "budget" })}>Set Budget</button>
+        <p className="summary-prompt" role="status">
+          {loaded && !loadError && data.budget === null && "No monthly budget yet. Select Set Budget to get started."}
+        </p>
         <p className={remaining === null ? "balance" : remaining < 0 ? "balance negative" : "balance nonnegative"}>
           {remaining === null ? "—" : money.format(remaining / 100)}
         </p>
