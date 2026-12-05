@@ -23,6 +23,8 @@ const navigation = [
 ] as const;
 
 const getPage = (): FinancePage => navigation.find(({ id }) => pageLink(id) === window.location.hash)?.id ?? "home";
+type Route = { page: FinancePage; slide: "forward" | "backward" | null };
+const pageOrder = (page: FinancePage) => navigation.findIndex(({ id }) => id === page);
 const expensesPath = (period: string) => `spendingMonths/${period}/expenses`;
 const paymentsPath = (period: string) => `fixedMonths/${period}/payments`;
 
@@ -30,7 +32,7 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
   connection: Connection | null; now: Date; online: boolean;
   preferences: ReturnType<typeof usePreferences>; notice: string; signOut?: () => void;
 }) => {
-  const [page, setPage] = useState<FinancePage>("home");
+  const [{ page, slide }, setRoute] = useState<Route>({ page: "home", slide: null });
   const [selectedPeriods, setSelectedPeriods] = useState<Partial<Record<"fixed" | "discretionary" | "fun", Date>>>({});
   const [preview, setPreview] = useState<PreviewData>({});
   const [funPreview, setFunPreview] = useState<FunPreview>({});
@@ -55,11 +57,15 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
 
   useEffect(() => {
     const update = () => {
-      setPage(getPage());
+      const next = getPage();
+      setRoute((current) => next === current.page ? current : {
+        page: next,
+        slide: pageOrder(next) > pageOrder(current.page) ? "forward" : "backward",
+      });
       setMessage("");
       setActionError("");
     };
-    update();
+    setRoute({ page: getPage(), slide: null });
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
@@ -122,7 +128,7 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
 
   if (!profile.ready) return <main className="onboarding-shell"><div className="finance-card">
     <h1>Budget Tracker</h1><DataStatus {...profile} online={online} />
-    {signOut && <button className="button quiet" onClick={signOut}>Sign out</button>}
+    {signOut && <button className="button secondary sign-out-action" onClick={signOut}>Sign out</button>}
   </div></main>;
   if (!onboarded) return <Onboarding online={online} finish={(records) => completeOnboarding(connection, setPreview, records)}
     showDemo={connection ? undefined : showDemo} signOut={signOut} />;
@@ -155,19 +161,21 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
           <span className="nav-short" aria-hidden="true">{short}</span>
         </a>)}
       </nav>
-      {signOut && <button className="button quiet side-sign-out" onClick={signOut}><LogOut size={17} aria-hidden="true" />Sign out</button>}
+      {signOut && page !== "appearance" && <button className="button secondary sign-out-action side-sign-out" onClick={signOut}><LogOut size={17} aria-hidden="true" />Sign out</button>}
     </div>
-    <main id="main-content" className="finance-main" aria-labelledby="finance-heading">
+    <main id="main-content" className="finance-main" data-page-slide={slide ?? undefined} aria-labelledby="finance-heading">
       <header className="page-header">
-        <h1 ref={heading} id="finance-heading" tabIndex={-1}>{active.title}</h1>
+        <h1 key={page} ref={heading} id="finance-heading" tabIndex={-1}>{active.title}</h1>
         <div className="header-actions">
           {!connection && <span className="preview">Preview</span>}
           {page === "accounts" && <Action onClick={() => opened({ kind: "account" })}>Add account</Action>}
           {page === "discretionary" && <Action onClick={() => opened({ kind: "expense" })}>Add expense</Action>}
-          <a className="button icon-button mobile-settings" href={pageLink("appearance")} aria-label="Appearance"><Settings size={20} aria-hidden="true" /></a>
+          {page === "appearance" ? signOut && <button type="button" className="button secondary sign-out-action" onClick={signOut}>
+            <LogOut size={17} aria-hidden="true" />Sign out
+          </button> : <a className="button icon-button mobile-settings" href={pageLink("appearance")} aria-label="Appearance"><Settings size={20} aria-hidden="true" /></a>}
         </div>
       </header>
-      <div className="finance-content">
+      <div className="finance-content" key={page}>
         {!connection && <p className="preview-hint">Preview data stays in this session and clears on refresh.</p>}
         {!online && <p className="banner" role="status">You’re offline. Reconnect to make changes.</p>}
         {notice && <p className="banner" role="alert">{notice}</p>}
@@ -187,7 +195,7 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
         </>}
         {page === "discretionary" && <><DataStatus {...expenses} online={online} />{expenses.ready && <Discretionary expenses={expenses.entries} edit={(record) => opened({ kind: "expense", record })} />}</>}
         {page === "fun" && <div className="fun-page"><Calendar key={key} connection={connection} today={now} month={period} online={online} navigate={changePeriod} preview={funPreview} setPreview={setFunPreview} /></div>}
-        {page === "appearance" && <><Appearance {...preferences} />{signOut && <button className="button secondary mobile-sign-out" onClick={signOut}>Sign out</button>}</>}
+        {page === "appearance" && <Appearance {...preferences} />}
         <p className="save-result" role="status">{message}</p>
         {actionError && <p className="form-error" role="alert">{actionError}</p>}
       </div>
