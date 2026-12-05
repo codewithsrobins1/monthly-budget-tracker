@@ -80,7 +80,7 @@ export const Onboarding = ({ online, finish, showDemo, signOut }: {
       {busy && <p className="muted" role="status">Saving setup…</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
       {showDemo && <button className="button secondary setup-skip" type="button" disabled={busy} onClick={showDemo}>Explore sample data</button>}
-      {signOut && <button className="button quiet setup-skip" type="button" disabled={busy} onClick={signOut}>Sign out</button>}
+      {signOut && <button className="button secondary sign-out-action setup-skip" type="button" disabled={busy} onClick={signOut}>Sign out</button>}
     </section>
   </main>;
 };

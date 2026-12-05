@@ -1,6 +1,9 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+
+import { ChevronDown } from "lucide-react";
+import { HelpPopover } from "./help-popover";
 
 export const themes = {
   "rose-sage": { name: "Rose & Sage", swatches: ["#f0b9ca", "#a9cdb1"] },
@@ -66,17 +69,60 @@ export const usePreferences = () => {
 export const Emoji = ({ children }: { children: ReactNode }) =>
   <span className="emoji-tile" data-emoji-icon aria-hidden="true">{children}</span>;
 
-export const Appearance = ({ value, change }: { value: Preferences; change: (value: Preferences) => void }) => (
-  <div className="dashboard-columns appearance-grid">
+const ModeOptions = ({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) => {
+  const track = useRef<HTMLDivElement>(null);
+  const selected = useRef<HTMLLabelElement>(null);
+
+  useEffect(() => {
+    const carousel = track.current;
+    const choice = selected.current;
+    if (!carousel || !choice) return;
+    const center = () => {
+      if (carousel.scrollWidth <= carousel.clientWidth) return;
+      const offset = choice.getBoundingClientRect().left - carousel.getBoundingClientRect().left;
+      carousel.scrollTo({ left: carousel.scrollLeft + offset - (carousel.clientWidth - choice.offsetWidth) / 2 });
+    };
+    center();
+    const resize = new ResizeObserver(center);
+    resize.observe(carousel);
+    return () => resize.disconnect();
+  }, [mode]);
+
+  return <fieldset aria-labelledby="appearance-mode-label">
+    <legend className="setting-legend">
+      <span id="appearance-mode-label">Mode</span>
+      <HelpPopover label="Mode help">
+        <span className="mode-touch-help">Swipe to browse. Tap a mode to select it.</span>
+        <span className="mode-desktop-help">Choose System to follow your device, or select Light or Dark.</span>
+      </HelpPopover>
+    </legend>
+    <div className="mode-options" ref={track}>
+      {modes.map((option) => <label className="choice" key={option} ref={mode === option ? selected : undefined}>
+        <input type="radio" name="mode" checked={mode === option} onChange={() => onChange(option)} />
+        {option.charAt(0).toUpperCase() + option.slice(1)}
+      </label>)}
+    </div>
+  </fieldset>;
+};
+
+export const Appearance = ({ value, change }: { value: Preferences; change: (value: Preferences) => void }) => {
+  const [showPreview, setShowPreview] = useState(false);
+  const previewId = useId();
+  const previewTitleId = useId();
+
+  return <div className="appearance-layout">
+    <button type="button" className="button secondary preview-toggle" aria-expanded={showPreview} aria-controls={previewId}
+      onClick={() => setShowPreview((open) => !open)}>
+      {showPreview ? "Close Preview" : "Open Preview"}<ChevronDown size={18} aria-hidden="true" />
+    </button>
+    <section className="finance-card appearance-preview" id={previewId} aria-labelledby={previewTitleId} hidden={!showPreview}>
+      <h2 id={previewTitleId}>Preview</h2>
+      <div className="finance-hero"><Emoji>💰</Emoji><div><p>Net worth</p><strong className="hero-amount">$24,480.00</strong></div></div>
+      <div className="finance-row"><span className="row-label"><Emoji>🏦</Emoji>Checking</span><strong>$2,680.00</strong></div>
+      <div className="finance-row"><span className="row-label"><Emoji>💳</Emoji>Debt</span><strong>$4,200.00</strong></div>
+    </section>
     <section className="finance-card">
-      <fieldset>
-        <legend>Mode</legend>
-        <div className="mode-options">
-          {modes.map((mode) => <label className="choice" key={mode}>
-            <input type="radio" name="mode" checked={value.mode === mode} onChange={() => change({ ...value, mode })} /> {mode.charAt(0).toUpperCase() + mode.slice(1)}
-          </label>)}
-        </div>
-      </fieldset>
+      <ModeOptions mode={value.mode} onChange={(mode) => change({ ...value, mode })} />
       <fieldset>
         <legend>Color theme</legend>
         <div className="theme-options">
@@ -87,20 +133,16 @@ export const Appearance = ({ value, change }: { value: Preferences; change: (val
           </label>)}
         </div>
       </fieldset>
-      <fieldset>
-        <legend>Icons</legend>
+      <fieldset aria-labelledby="appearance-icons-label">
+        <legend className="setting-legend">
+          <span id="appearance-icons-label">Icons</span>
+          <HelpPopover label="Icons help">Applies across this device. Labels and status indicators stay visible.</HelpPopover>
+        </legend>
         <label className="choice">
-          <input type="checkbox" checked={value.emoji} onChange={(event) => change({ ...value, emoji: event.target.checked })} aria-describedby="emoji-setting-hint" />
+          <input type="checkbox" checked={value.emoji} onChange={(event) => change({ ...value, emoji: event.target.checked })} />
           Show emoji icons
         </label>
-        <p id="emoji-setting-hint" className="muted setting-hint">Applies across this device. Labels and status indicators stay visible.</p>
       </fieldset>
     </section>
-    <section className="finance-card appearance-preview">
-      <h2>Preview</h2>
-      <div className="finance-hero"><Emoji>💰</Emoji><div><p>Net worth</p><strong className="hero-amount">$24,480.00</strong></div></div>
-      <div className="finance-row"><span className="row-label"><Emoji>🏦</Emoji>Checking</span><strong>$2,680.00</strong></div>
-      <div className="finance-row"><span className="row-label"><Emoji>💳</Emoji>Debt</span><strong>$4,200.00</strong></div>
-    </section>
-  </div>
-);
+  </div>;
+};
