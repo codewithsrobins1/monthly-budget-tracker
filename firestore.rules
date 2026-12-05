@@ -4,24 +4,94 @@ service cloud.firestore {
     function owns(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
+    function exact(fields) {
+      return request.resource.data.keys().hasAll(fields) && request.resource.data.keys().hasOnly(fields);
+    }
     function validCents(cents) {
       return cents is int && cents >= 0 && cents <= 99999999999;
     }
+    function positiveCents(cents) {
+      return validCents(cents) && cents > 0;
+    }
+    function monthKey(month) {
+      return month is string && month.matches('[0-9]{4}-(0[1-9]|1[0-2])');
+    }
+    function validName(name) {
+      return name is string && name.size() <= 80 && name.matches('.*\\S.*');
+    }
+    function validNote(note) {
+      return note is string && note.size() <= 300;
+    }
+    function validAccount(data) {
+      return exact(['name', 'type', 'cents'])
+        && validName(data.name)
+        && data.type in ['checking', 'savings', 'investment', 'asset', 'credit', 'loan']
+        && data.cents is int && data.cents >= -99999999999 && data.cents <= 99999999999
+        && (data.cents >= 0 || data.type in ['checking', 'savings']);
+    }
+    function matchingPayment(uid, cost, data) {
+      let ref = /databases/$(database)/documents/users/$(uid)/fixed/$(cost);
+      return exists(ref) && get(ref).data.name == data.name && get(ref).data.cents == data.cents;
+    }
+
+    match /users/{uid}/settings/{setting} {
+      allow list: if owns(uid);
+      allow get: if owns(uid) && setting == 'profile';
+      allow create: if owns(uid) && setting == 'profile'
+        && exact(['onboarded']) && request.resource.data.onboarded == true;
+    }
+
+    match /users/{uid}/accounts/{account} {
+      allow read: if owns(uid);
+      allow create, update: if owns(uid) && validAccount(request.resource.data);
+    }
+
+    match /users/{uid}/fixed/{cost} {
+      allow read: if owns(uid);
+      allow create, update: if owns(uid)
+        && exact(['name', 'cents', 'dueDay', 'startMonth'])
+        && validName(request.resource.data.name)
+        && positiveCents(request.resource.data.cents)
+        && monthKey(request.resource.data.startMonth)
+        && request.resource.data.dueDay is int
+        && request.resource.data.dueDay >= 1 && request.resource.data.dueDay <= 31;
+    }
+
+    match /users/{uid}/fixedMonths/{month}/payments/{cost} {
+      allow read: if owns(uid) && monthKey(month);
+      allow delete: if owns(uid) && monthKey(month);
+      allow create, update: if owns(uid) && monthKey(month)
+        && exact(['name', 'cents'])
+        && validName(request.resource.data.name)
+        && positiveCents(request.resource.data.cents)
+        && matchingPayment(uid, cost, request.resource.data);
+    }
+
+    match /users/{uid}/spendingMonths/{month}/expenses/{expense} {
+      allow read, delete: if owns(uid) && monthKey(month);
+      allow create, update: if owns(uid) && monthKey(month)
+        && exact(['name', 'cents', 'date', 'note'])
+        && validName(request.resource.data.name)
+        && positiveCents(request.resource.data.cents)
+        && request.resource.data.date is string
+        && request.resource.data.date.matches(month + '-(0[1-9]|[12][0-9]|3[01])')
+        && validNote(request.resource.data.note);
+    }
+
     match /users/{uid}/months/{month} {
       allow read: if owns(uid);
       allow create, update: if owns(uid)
-        && month.matches('[0-9]{4}-(0[1-9]|1[0-2])')
-        && request.resource.data.keys().hasOnly(['cents'])
+        && monthKey(month)
+        && exact(['cents'])
         && validCents(request.resource.data.cents);
       match /days/{day} {
         allow read, delete: if owns(uid);
         allow create, update: if owns(uid)
-          && month.matches('[0-9]{4}-(0[1-9]|1[0-2])')
+          && monthKey(month)
           && day.matches(month + '-(0[1-9]|[12][0-9]|3[01])')
-          && request.resource.data.keys().hasOnly(['cents', 'note'])
+          && exact(['cents', 'note'])
           && validCents(request.resource.data.cents)
-          && request.resource.data.note is string
-          && request.resource.data.note.size() <= 300
+          && validNote(request.resource.data.note)
           && (request.resource.data.cents > 0 || request.resource.data.note == '');
       }
     }
