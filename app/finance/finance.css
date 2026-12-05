@@ -59,7 +59,8 @@ dialog::backdrop { background: #1d18216b; }
 
 .finance-layout { margin-inline: auto; min-height: 100dvh; }
 .finance-main { min-width: 0; width: min(100%, 68rem); padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) calc(6rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); margin-inline: auto; display: grid; align-content: start; gap: 1rem; }
-.finance-main > * { min-width: 0; }
+.finance-main > *, .finance-content > * { min-width: 0; }
+.finance-content { display: grid; align-content: start; gap: 1rem; }
 .page-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
 .header-actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .preview { font-size: .875rem; color: var(--finance-muted); }
@@ -143,12 +144,17 @@ dialog::backdrop { background: #1d18216b; }
 
 @media (width < 56rem) {
   .finance-layout--fixed { display: grid; height: 100dvh; grid-template-rows: minmax(0, 1fr) auto; }
-  .finance-layout--fixed .finance-main { grid-row: 1; overflow-y: auto; padding-block: 0 1rem; }
-  .finance-layout--fixed .page-header {
-    position: sticky; inset-block-start: 0; z-index: 1;
-    padding-block-start: max(1rem, env(safe-area-inset-top));
-    display: grid; grid-template-columns: minmax(0, 1fr) auto; background: var(--finance-canvas);
+  .finance-layout--fixed .finance-main {
+    grid-row: 1; grid-template-rows: auto minmax(0, 1fr); align-content: normal; gap: 0; padding: 0;
   }
+  .finance-layout--fixed :is(.page-header, .finance-content) {
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+  }
+  .finance-layout--fixed .page-header {
+    padding-block-start: max(1rem, env(safe-area-inset-top));
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .finance-layout--fixed .finance-content { overflow-y: auto; scroll-padding-block: .375rem; padding-block: 1rem; }
   .finance-layout--fixed .header-actions { flex-wrap: nowrap; }
   .finance-layout--fixed .sidebar {
     grid-row: 2; position: static; margin: 0 .625rem max(.625rem, env(safe-area-inset-bottom));

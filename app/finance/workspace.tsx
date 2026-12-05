@@ -11,7 +11,7 @@ import {
   Accounts, Action, Dashboard, DataStatus, Discretionary, EditDialog, FixedCosts, MonthPicker,
   dollars, fixedTotals, pageLink, type Editor, type EditorValue, type FinancePage,
 } from "./screens";
-import { completeOnboarding, moveRecord, saveRecord, useFunMonth, useRecords, type Connection, type FunPreview, type PreviewData } from "./use-finance";
+import { completeOnboarding, editExpense, ExpenseEditConflict, saveRecord, useFunMonth, useRecords, type Connection, type FunPreview, type PreviewData } from "./use-finance";
 
 const navigation = [
   { id: "home", title: "Home", short: "Home", icon: House },
@@ -90,8 +90,15 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
     if (result.kind === "cost") await saveRecord(connection, setPreview, "fixed", id, result.value);
     if (result.kind === "expense") {
       const target = expensesPath(result.value.date.slice(0, 7));
-      if (editor.record && target !== expensesPath(month)) await moveRecord(connection, setPreview, expensesPath(month), target, id, result.value);
-      else await saveRecord(connection, setPreview, target, id, result.value);
+      try {
+        if (editor.record) await editExpense(connection, setPreview, preview, expensesPath(month), target, id, result.value);
+        else await saveRecord(connection, setPreview, target, id, result.value);
+      } catch (error) {
+        if (!(error instanceof ExpenseEditConflict)) throw error;
+        setDialog(null);
+        setActionError("This expense changed while it was open. Find it in its current month and try again.");
+        return;
+      }
     }
     setDialog(null);
     setMessage(result.kind === "expense" && result.value.date.slice(0, 7) !== month ? "Expense saved to its selected month." : "Changes saved.");
@@ -160,28 +167,30 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
           <a className="button icon-button mobile-settings" href={pageLink("appearance")} aria-label="Appearance"><Settings size={20} aria-hidden="true" /></a>
         </div>
       </header>
-      {!connection && <p className="preview-hint">Preview data stays in this session and clears on refresh.</p>}
-      {!online && <p className="banner" role="status">You’re offline. Reconnect to make changes.</p>}
-      {notice && <p className="banner" role="alert">{notice}</p>}
-      {page === "home" && <>
-        <DataStatus ready={accounts.ready && fixedReady && expenses.ready && fun.ready} error={homeErrors} retry={retryHome} online={online} />
-        <Dashboard accounts={accounts.ready ? accounts.entries : null} editAccount={() => opened({ kind: "account" })} period={currentMonth}
-          totals={{ fixed: fixedReady ? fixedTotals(fixed.entries, payments.entries, key) : null,
-            spending: expenses.ready ? sumCents(expenses.entries.map(({ value }) => value)) : null, fun: funValue }} />
-      </>}
-      {page === "accounts" && <><DataStatus {...accounts} online={online} />{accounts.ready && <Accounts accounts={accounts.entries} edit={(record) => opened({ kind: "account", record })} />}</>}
-      {(page === "fixed" || page === "discretionary") && <MonthPicker month={period} previous={() => changePeriod(-1)} next={() => changePeriod(1)} nextDisabled={key === currentKey} />}
-      {page === "fixed" && <>
-        <DataStatus ready={fixedReady} error={payments.error || (key === currentKey && fixed.error)} retry={() => { payments.retry(); fixed.retry(); }} online={online} />
-        {fixedReady && <FixedCosts costs={fixed.entries} payments={payments.entries} month={key} current={key === currentKey} edit={(record) => opened({ kind: "cost", record })}
-          toggle={(record, paid) => void toggle(record, paid)} pending={pendingPayment} online={online} />}
-        {fixedCostAction && <div className="desktop-fixed-action">{fixedCostAction}</div>}
-      </>}
-      {page === "discretionary" && <><DataStatus {...expenses} online={online} />{expenses.ready && <Discretionary expenses={expenses.entries} edit={(record) => opened({ kind: "expense", record })} />}</>}
-      {page === "fun" && <div className="fun-page"><Calendar key={key} connection={connection} today={now} month={period} online={online} navigate={changePeriod} preview={funPreview} setPreview={setFunPreview} /></div>}
-      {page === "appearance" && <><Appearance {...preferences} />{signOut && <button className="button secondary mobile-sign-out" onClick={signOut}>Sign out</button>}</>}
-      <p className="save-result" role="status">{message}</p>
-      {actionError && <p className="form-error" role="alert">{actionError}</p>}
+      <div className="finance-content">
+        {!connection && <p className="preview-hint">Preview data stays in this session and clears on refresh.</p>}
+        {!online && <p className="banner" role="status">You’re offline. Reconnect to make changes.</p>}
+        {notice && <p className="banner" role="alert">{notice}</p>}
+        {page === "home" && <>
+          <DataStatus ready={accounts.ready && fixedReady && expenses.ready && fun.ready} error={homeErrors} retry={retryHome} online={online} />
+          <Dashboard accounts={accounts.ready ? accounts.entries : null} editAccount={() => opened({ kind: "account" })} period={currentMonth}
+            totals={{ fixed: fixedReady ? fixedTotals(fixed.entries, payments.entries, key) : null,
+              spending: expenses.ready ? sumCents(expenses.entries.map(({ value }) => value)) : null, fun: funValue }} />
+        </>}
+        {page === "accounts" && <><DataStatus {...accounts} online={online} />{accounts.ready && <Accounts accounts={accounts.entries} edit={(record) => opened({ kind: "account", record })} />}</>}
+        {(page === "fixed" || page === "discretionary") && <MonthPicker month={period} previous={() => changePeriod(-1)} next={() => changePeriod(1)} nextDisabled={key === currentKey} />}
+        {page === "fixed" && <>
+          <DataStatus ready={fixedReady} error={payments.error || (key === currentKey && fixed.error)} retry={() => { payments.retry(); fixed.retry(); }} online={online} />
+          {fixedReady && <FixedCosts costs={fixed.entries} payments={payments.entries} month={key} current={key === currentKey} edit={(record) => opened({ kind: "cost", record })}
+            toggle={(record, paid) => void toggle(record, paid)} pending={pendingPayment} online={online} />}
+          {fixedCostAction && <div className="desktop-fixed-action">{fixedCostAction}</div>}
+        </>}
+        {page === "discretionary" && <><DataStatus {...expenses} online={online} />{expenses.ready && <Discretionary expenses={expenses.entries} edit={(record) => opened({ kind: "expense", record })} />}</>}
+        {page === "fun" && <div className="fun-page"><Calendar key={key} connection={connection} today={now} month={period} online={online} navigate={changePeriod} preview={funPreview} setPreview={setFunPreview} /></div>}
+        {page === "appearance" && <><Appearance {...preferences} />{signOut && <button className="button secondary mobile-sign-out" onClick={signOut}>Sign out</button>}</>}
+        <p className="save-result" role="status">{message}</p>
+        {actionError && <p className="form-error" role="alert">{actionError}</p>}
+      </div>
       {dialog && <EditDialog editor={dialog.editor} month={dialog.month} today={now} online={online} close={() => setDialog(null)} save={save} />}
     </main>
   </div>;

@@ -3,7 +3,7 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { collection, doc, onSnapshot, runTransaction, type Firestore } from "firebase/firestore";
 import type { DayEntry } from "../../lib/budget";
-import type { Account, Entry, Profile } from "../../lib/finance";
+import type { Account, Entry, Expense, Profile } from "../../lib/finance";
 
 export type Connection = { db: Firestore; uid: string };
 export type PreviewData = Record<string, Record<string, object>>;
@@ -60,16 +60,31 @@ export const saveRecord = async (connection: Connection | null, setPreview: SetP
   });
 };
 
-export const moveRecord = async (connection: Connection | null, setPreview: SetPreview, from: string, to: string, id: string, value: object) => {
+export class ExpenseEditConflict extends Error {}
+
+export const editExpense = async (
+  connection: Connection | null, setPreview: SetPreview, preview: PreviewData, from: string, to: string, id: string, value: Expense,
+) => {
   if (!connection) {
-    setPreview((current) => updatePreview(updatePreview(current, from, id, null), to, id, value));
+    const canEdit = (data: PreviewData) => Object.hasOwn(data[from] ?? emptyRecords, id)
+      && (from === to || !Object.hasOwn(data[to] ?? emptyRecords, id));
+    if (!canEdit(preview)) throw new ExpenseEditConflict();
+    setPreview((current) => {
+      if (!canEdit(current)) return current;
+      const source = from === to ? current : updatePreview(current, from, id, null);
+      return updatePreview(source, to, id, value);
+    });
     return;
   }
   const origin = doc(userCollection(connection, from), id);
-  const target = doc(userCollection(connection, to), id);
   await runTransaction(connection.db, async (transaction) => {
-    if (!(await transaction.get(origin)).exists()) throw new Error("Expense no longer exists.");
-    if ((await transaction.get(target)).exists()) throw new Error("The destination already has this expense.");
+    if (!(await transaction.get(origin)).exists()) throw new ExpenseEditConflict();
+    if (from === to) {
+      transaction.update(origin, value);
+      return;
+    }
+    const target = doc(userCollection(connection, to), id);
+    if ((await transaction.get(target)).exists()) throw new ExpenseEditConflict();
     transaction.delete(origin);
     transaction.set(target, value);
   });
