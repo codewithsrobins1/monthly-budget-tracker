@@ -3,6 +3,7 @@ import "@fontsource-variable/manrope";
 import "./globals.css";
 import "./finance/themes.css";
 import "./finance/finance.css";
+import "./finance/expense-plan.css";
 
 export const metadata: Metadata = {
   title: "Budget Tracker",

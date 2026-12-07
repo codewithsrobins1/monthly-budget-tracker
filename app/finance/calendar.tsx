@@ -1,21 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, ChevronLeft, ChevronRight, LoaderCircle, LockKeyhole, RotateCcw, WalletCards, X } from "lucide-react";
 import { dateKey, dateLabel, money, monthLabel, parseAmount, type DayEntry } from "../../lib/budget";
 import { DecorativeIcon } from "./finance-icon";
-import { emptyFun, saveFun, useFunMonth, withFunValue, type Connection, type FunPreview } from "./use-finance";
+import type { useFunMonth } from "./use-finance";
 
 type Modal = { kind: "budget" } | { kind: "day" | "spend"; date: Date };
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-export const Calendar = ({ connection, today, month, online, navigate, preview, setPreview }: {
-  connection: Connection | null; today: Date; month: Date; online: boolean; navigate: (step: number) => void;
-  preview: FunPreview; setPreview: Dispatch<SetStateAction<FunPreview>>;
+export const Calendar = ({ today, month, online, navigate, monthData, write }: {
+  today: Date; month: Date; online: boolean; navigate: (step: number) => void;
+  monthData: ReturnType<typeof useFunMonth>; write: (day: string | null, value: number | DayEntry | null) => Promise<void>;
 }) => {
-  const key = dateKey(month).slice(0, 7);
   const todayKey = dateKey(today);
-  const { data, ready: loaded, error: loadError, retry, acknowledge } = useFunMonth(connection, key, preview);
+  const { data, ready: loaded, error: loadError, retry } = monthData;
   const [modal, setModal] = useState<Modal | null>(null);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -56,7 +55,7 @@ export const Calendar = ({ connection, today, month, online, navigate, preview, 
 
   const save = async (value: number | DayEntry | null) => {
     if (!modal || busy) return;
-    if (connection && !navigator.onLine) {
+    if (!online) {
       setError("Reconnect to the internet and try again.");
       return;
     }
@@ -65,12 +64,7 @@ export const Calendar = ({ connection, today, month, online, navigate, preview, 
     setError("");
     setBusy(true);
     try {
-      if (connection) {
-        await saveFun(connection, key, day, value);
-        acknowledge(data, day, value);
-      } else {
-        setPreview((current) => ({ ...current, [key]: withFunValue(current[key] ?? emptyFun, day, value) }));
-      }
+      await write(day, value);
       setStatus(day ? (value === null ? "Day reset." : "Day saved.") : "Budget saved.");
       setModal(null);
     } catch {

@@ -1,13 +1,12 @@
 "use client";
 
 import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
-import { ClipboardCheck, House, Settings, ShoppingCart, Sparkles, Wallet } from "lucide-react";
+import { House, ReceiptText, Settings, Sparkles, Wallet } from "lucide-react";
 import { pageLink, type FinancePage } from "./screens";
 
 export const navigation = [
   { id: "home", title: "Home", short: "Home", icon: House },
-  { id: "fixed", title: "Fixed Costs", short: "Fixed", icon: ClipboardCheck },
-  { id: "discretionary", title: "Discretionary", short: "Spending", icon: ShoppingCart },
+  { id: "expenses", title: "Expenses", short: "Expenses", icon: ReceiptText },
   { id: "fun", title: "Fun Money", short: "Fun", icon: Sparkles },
   { id: "accounts", title: "Accounts", short: "Accounts", icon: Wallet },
   { id: "appearance", title: "Appearance", short: "Appearance", icon: Settings },

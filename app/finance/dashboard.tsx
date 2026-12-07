@@ -14,7 +14,7 @@ const monthName = new Intl.DateTimeFormat("en-US", { month: "long" });
 const display = (cents: number | null) => cents === null ? "—" : dollars(cents);
 
 const SpendingCard = ({ page, label, icon, value, detail, progress }: {
-  page: FinancePage; label: string; icon: LucideIcon; value: string; detail?: string; progress?: BudgetProgress;
+  page: FinancePage | "fixed" | "discretionary"; label: string; icon: LucideIcon; value: string; detail?: string; progress?: BudgetProgress;
 }) => (
   <a className="finance-card metric-card spending-metric" href={pageLink(page)}>
     <span className="metric-label"><DecorativeIcon icon={icon} />{label}</span>
@@ -70,7 +70,8 @@ export const Dashboard = ({ accounts, totals, period, editAccount }: {
           detail={fixed && fixed.planned > 0 ? "of " + dollars(fixed.planned) + " planned" : undefined}
           progress={fixed ? { value: fixed.paid, total: fixed.planned } : undefined} />
         <SpendingCard page="discretionary" label="Discretionary" icon={ShoppingCart}
-          value={spending === null ? "—" : dollars(spending) + " spent"} />
+          value={spending === null ? "—" : dollars(spending) + " spent"}
+          detail="Includes Fun Money" />
         <SpendingCard page="fun" label="Fun money" icon={Wallet} value={funValue}
           detail={fun && fun.budget !== null ? dollars(fun.spent) + " spent of " + dollars(fun.budget) : undefined}
           progress={fun && fun.budget !== null ? { value: fun.spent, total: fun.budget } : undefined} />

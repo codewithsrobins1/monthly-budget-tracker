@@ -1,0 +1,25 @@
+.expense-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--finance-space-4);
+}
+.monthly-plan-card { display: grid; align-content: start; gap: var(--finance-space-3); min-inline-size: 0; }
+.monthly-plan-heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--finance-space-2); }
+.monthly-plan-card .monthly-plan-heading h2 { display: flex; align-items: center; gap: var(--finance-space-2); margin: 0; }
+.monthly-income-value { display: flex; align-items: center; flex-wrap: wrap; gap: var(--finance-space-2) var(--finance-space-3); }
+.monthly-income-value strong, .monthly-plan-amounts dd {
+  font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.monthly-income-value strong { font-size: clamp(1.375rem, 5vw, 1.875rem); }
+.monthly-income-kind {
+  width: fit-content; border-radius: 999px; padding: .1875rem .5625rem;
+  background: var(--finance-primary-soft); color: var(--finance-primary-soft-text); font-size: .8125rem; font-weight: 650;
+}
+.monthly-plan-note { font-size: .875rem; }
+.monthly-plan-amounts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--finance-space-3); }
+.monthly-plan-amounts dt { font-size: .8125rem; color: var(--finance-muted); }
+.monthly-plan-amounts dd { margin: .25rem 0 0; font-size: clamp(1rem, 4vw, 1.25rem); }
+.monthly-plan-link { justify-self: start; padding-inline: 0; color: var(--finance-primary); text-decoration: none; }
+.monthly-plan-link:hover { text-decoration: underline; text-underline-offset: .2em; }
+.monthly-plan-mode { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: var(--finance-space-2); margin-block-start: var(--finance-space-4); }
+.monthly-plan-dialog .reuse-income { margin-block-start: var(--finance-space-3); text-align: left; }

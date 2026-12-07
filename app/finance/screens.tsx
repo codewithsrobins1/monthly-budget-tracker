@@ -29,8 +29,8 @@ export const MonthPicker = ({ month, next, previous, nextDisabled }: {
   </div>
 );
 
-export type FinancePage = "home" | "fixed" | "discretionary" | "fun" | "accounts" | "appearance";
-export const pageLink = (page: FinancePage) => page === "home" ? "#home" : "#" + page;
+export type FinancePage = "home" | "expenses" | "fun" | "accounts" | "appearance";
+export const pageLink = (page: FinancePage | "fixed" | "discretionary") => page === "home" ? "#home" : "#" + page;
 
 export const Accounts = ({ accounts, edit }: { accounts: Entry<Account>[]; edit: (record: Entry<Account>) => void }) => {
   if (!accounts.length) return <p className="finance-card muted">Add an account to see your balances here and on Home.</p>;
@@ -66,7 +66,7 @@ export const FixedCosts = ({ costs, payments, month, current, edit, toggle, pend
   return <>
     <div className="finance-hero sage-hero"><DecorativeIcon icon={CalendarDays} /><div>
       <p>{current ? "Paid this month" : "Recorded payments"}</p>
-      <strong className="hero-amount">{dollars(totals.paid)}</strong>{current && <span> of {dollars(totals.planned)}</span>}
+      <strong className="hero-amount">{dollars(totals.paid)}</strong>{current && <span> of {dollars(totals.planned)} · {dollars(totals.planned - totals.paid)} outstanding</span>}
     </div></div>
     <section className="finance-card" aria-label={current ? "Fixed costs" : "Payment history"}>
       {current ? currentCosts.map((record) => {
@@ -87,16 +87,19 @@ export const FixedCosts = ({ costs, payments, month, current, edit, toggle, pend
   </>;
 };
 
-export const Discretionary = ({ expenses, edit }: { expenses: Entry<Expense>[]; edit: (record: Entry<Expense>) => void }) => {
+export const Discretionary = ({ expenses, spent, edit, children }: {
+  expenses: Entry<Expense>[]; spent: number | null; edit: (record: Entry<Expense>) => void; children?: ReactNode;
+}) => {
   const ordered = [...expenses].sort((a, b) => b.value.date.localeCompare(a.value.date) || a.value.name.localeCompare(b.value.name));
   return <>
-    <div className="finance-hero"><DecorativeIcon icon={ShoppingCart} /><div><p>Spent this month</p><strong className="hero-amount">{dollars(sumCents(expenses.map(({ value }) => value)))}</strong></div></div>
+    <div className="finance-hero"><DecorativeIcon icon={ShoppingCart} /><div><p>Discretionary spent · includes Fun Money</p><strong className="hero-amount">{spent === null ? "—" : dollars(spent)}</strong></div></div>
+    {children}
     <section className="finance-card" aria-label="Expenses">
       {ordered.map((record) => <button className="finance-row row-link" key={record.id} onClick={() => edit(record)}>
         <span>{record.value.name}<small>{new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(record.value.date + "T12:00:00"))}</small></span>
         <strong>{dollars(record.value.cents)}</strong><Pencil size={16} aria-hidden="true" />
       </button>)}
-      {!ordered.length && <p className="muted">No discretionary expenses recorded this month.</p>}
+      {!ordered.length && <p className="muted">No other discretionary expenses recorded this month.</p>}
     </section>
   </>;
 };
