@@ -78,6 +78,15 @@ service cloud.firestore {
         && validNote(request.resource.data.note);
     }
 
+    match /users/{uid}/incomeMonths/{month} {
+      allow list: if owns(uid);
+      allow get: if owns(uid) && monthKey(month);
+      allow create, update: if owns(uid) && monthKey(month)
+        && exact(['cents', 'kind'])
+        && validCents(request.resource.data.cents)
+        && request.resource.data.kind in ['estimated', 'fixed'];
+    }
+
     match /users/{uid}/months/{month} {
       allow read: if owns(uid);
       allow create, update: if owns(uid)

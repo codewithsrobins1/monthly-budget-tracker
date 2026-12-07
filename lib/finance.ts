@@ -18,12 +18,12 @@ export type Profile = { onboarded: true };
 export type Entry<T> = { id: string; value: T };
 
 export const accountGroups = [
-  { name: "Checking", types: ["checking"], emoji: "🏦" },
-  { name: "Savings", types: ["savings"], emoji: "🐷" },
-  { name: "Investments", types: ["investment"], emoji: "📈" },
-  { name: "Other assets", types: ["asset"], emoji: "🏠" },
-  { name: "Debt", types: ["credit", "loan"], emoji: "💳" },
-] as const satisfies ReadonlyArray<{ name: string; types: readonly AccountType[]; emoji: string }>;
+  { name: "Checking", types: ["checking"] },
+  { name: "Savings", types: ["savings"] },
+  { name: "Investments", types: ["investment"] },
+  { name: "Other assets", types: ["asset"] },
+  { name: "Debt", types: ["credit", "loan"] },
+] as const satisfies ReadonlyArray<{ name: string; types: readonly AccountType[] }>;
 
 export const accountTypeMatches = (type: AccountType, group: readonly AccountType[]) => group.includes(type);
 export const isDebt = (type: AccountType) => type === "loan" || type === "credit";

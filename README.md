@@ -3,9 +3,10 @@
 A Next.js PWA for tracking manually entered account balances, recurring bills, discretionary spending, and fun money. Google sign-in and Firestore sync financial records across devices. An internet connection is required to make changes to signed-in data.
 
 - Home summarizes balances and current-month spending.
-- Fixed Costs keeps separate payment records for each month. New months start unchecked.
+- Expenses combines estimated or fixed monthly income, recurring bills, and discretionary spending. New months start with unpaid bills.
+- Expenses and Fun Money share one budget for each month. Fun Money purchases are included in discretionary spending.
 - Fun Money uses the existing monthly budget and daily entries.
-- Appearance offers five themes, System/Light/Dark mode, and an emoji toggle. Appearance preferences are saved on the device.
+- Appearance offers six themes, System/Light/Dark mode, and a toggle for decorative icons. Appearance preferences are saved on the device.
 
 ## Preview locally
 

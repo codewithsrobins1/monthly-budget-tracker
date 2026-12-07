@@ -1,20 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
-import { Check, ChevronLeft, ChevronRight, LoaderCircle, LockKeyhole, RotateCcw, X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Check, ChevronLeft, ChevronRight, LoaderCircle, LockKeyhole, RotateCcw, WalletCards, X } from "lucide-react";
 import { dateKey, dateLabel, money, monthLabel, parseAmount, type DayEntry } from "../../lib/budget";
-import { emptyFun, saveFun, useFunMonth, withFunValue, type Connection, type FunPreview } from "./use-finance";
+import { DecorativeIcon } from "./finance-icon";
+import type { useFunMonth } from "./use-finance";
 
 type Modal = { kind: "budget" } | { kind: "day" | "spend"; date: Date };
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-export const Calendar = ({ connection, today, month, online, navigate, preview, setPreview }: {
-  connection: Connection | null; today: Date; month: Date; online: boolean; navigate: (step: number) => void;
-  preview: FunPreview; setPreview: Dispatch<SetStateAction<FunPreview>>;
+export const Calendar = ({ today, month, online, navigate, monthData, write }: {
+  today: Date; month: Date; online: boolean; navigate: (step: number) => void;
+  monthData: ReturnType<typeof useFunMonth>; write: (day: string | null, value: number | DayEntry | null) => Promise<void>;
 }) => {
-  const key = dateKey(month).slice(0, 7);
   const todayKey = dateKey(today);
-  const { data, ready: loaded, error: loadError, retry, acknowledge } = useFunMonth(connection, key, preview);
+  const { data, ready: loaded, error: loadError, retry } = monthData;
   const [modal, setModal] = useState<Modal | null>(null);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -55,7 +55,7 @@ export const Calendar = ({ connection, today, month, online, navigate, preview, 
 
   const save = async (value: number | DayEntry | null) => {
     if (!modal || busy) return;
-    if (connection && !navigator.onLine) {
+    if (!online) {
       setError("Reconnect to the internet and try again.");
       return;
     }
@@ -64,12 +64,7 @@ export const Calendar = ({ connection, today, month, online, navigate, preview, 
     setError("");
     setBusy(true);
     try {
-      if (connection) {
-        await saveFun(connection, key, day, value);
-        acknowledge(data, day, value);
-      } else {
-        setPreview((current) => ({ ...current, [key]: withFunValue(current[key] ?? emptyFun, day, value) }));
-      }
+      await write(day, value);
       setStatus(day ? (value === null ? "Day reset." : "Day saved.") : "Budget saved.");
       setModal(null);
     } catch {
@@ -93,7 +88,7 @@ export const Calendar = ({ connection, today, month, online, navigate, preview, 
   return (
     <>
       <section className="summary" aria-label="Monthly budget">
-        <p className="summary-label">Remaining Budget</p>
+        <p className="summary-label budget-label"><DecorativeIcon icon={WalletCards} />Remaining Budget</p>
         <button className="button budget-button" disabled={!online || !loaded} onClick={() => open({ kind: "budget" })}>Set Budget</button>
         <p className="summary-prompt" role="status">
           {loaded && !loadError && data.budget === null && "No monthly budget yet. Select Set Budget to get started."}
@@ -106,7 +101,7 @@ export const Calendar = ({ connection, today, month, online, navigate, preview, 
           <div><dt>Monthly Budget</dt><dd>{data.budget === null ? "—" : money.format(data.budget / 100)}</dd></div>
         </dl>
       </section>
-      <section className="calendar" aria-labelledby="month-heading" aria-busy={!loaded && !loadError}>
+      <section className="calendar fun-calendar" aria-labelledby="month-heading" aria-busy={!loaded && !loadError}>
         <div className="month-heading">
           <button className="button icon-button" aria-label="Previous month" onClick={() => navigate(-1)}><ChevronLeft size={20} /></button>
           <h2 id="month-heading" aria-live="polite">{monthLabel.format(month)}</h2>
@@ -143,7 +138,7 @@ export const Calendar = ({ connection, today, month, online, navigate, preview, 
       <p className="save-result" role="status">
         {status && <><Check size={16} aria-hidden="true" /> {status}</>}
       </p>
-      <dialog className="finance-dialog" ref={dialog} aria-labelledby="dialog-title" onCancel={(event) => { event.preventDefault(); close(); }}
+      <dialog className="finance-dialog fun-day-dialog" ref={dialog} aria-labelledby="dialog-title" onCancel={(event) => { event.preventDefault(); close(); }}
         onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
         {modal && <div className="dialog-content">
           <button className="button icon-button close" aria-label="Close" disabled={busy} onClick={close}><X size={20} /></button>
@@ -155,13 +150,15 @@ export const Calendar = ({ connection, today, month, online, navigate, preview, 
                 <p className="entry-amount">{money.format(activeDay.cents / 100)}</p>
                 {activeDay.note && <p className="entry-note">{activeDay.note}</p>}
               </div>}
-              {activeDay.cents > 0 && <button className="button secondary" disabled={busy || !online} onClick={() => {
-                setError("");
-                setAmount((activeDay.cents / 100).toFixed(2));
-                setNote(activeDay.note);
-                setModal({ kind: "spend", date: modal.date });
-              }}>Edit spending</button>}
-              <button className="button reset" disabled={busy || !online} onClick={() => void save(null)}><RotateCcw size={15} /> Reset day</button>
+              <div className="actions calendar-actions">
+                {activeDay.cents > 0 && <button className="button secondary" disabled={busy || !online} onClick={() => {
+                  setError("");
+                  setAmount((activeDay.cents / 100).toFixed(2));
+                  setNote(activeDay.note);
+                  setModal({ kind: "spend", date: modal.date });
+                }}>Edit spending</button>}
+                <button className="button reset" disabled={busy || !online} onClick={() => void save(null)}><RotateCcw size={15} /> Reset day</button>
+              </div>
             </> : <div className="actions">
               <button className="button secondary" disabled={busy || !online} onClick={() => void save({ cents: 0, note: "" })}>No</button>
               <button className="button primary" disabled={busy || !online} onClick={() => {

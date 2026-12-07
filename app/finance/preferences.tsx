@@ -1,73 +1,49 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, WalletCards } from "lucide-react";
+import {
+  applyAppearance, appearanceModes, appearanceStorageKey, defaultAppearance, getAppearanceMedia,
+  persistAppearance, readAppearance, resolveAppearanceMode, type Mode, type Preferences, type ResolvedMode,
+} from "../../lib/finance-appearance";
+import { themes, type Theme } from "../../lib/finance-themes";
+import { DecorativeIcon, accountIcons } from "./finance-icon";
 import { HelpPopover } from "./help-popover";
 
-export const themes = {
-  "rose-sage": { name: "Rose & Sage", swatches: ["#f0b9ca", "#a9cdb1"] },
-  coast: { name: "Coast", swatches: ["#94c5c2", "#a9c5e3"] },
-  "peach-plum": { name: "Peach & Plum", swatches: ["#edbaa4", "#ba99bd"] },
-  fern: { name: "Fern", swatches: ["#a6b979", "#bce5cf"] },
-  dusk: { name: "Dusk", swatches: ["#a4afe6", "#d5d8e5"] },
-} as const;
-
-type Theme = keyof typeof themes;
-type Mode = "system" | "light" | "dark";
-export type Preferences = { theme: Theme; mode: Mode; emoji: boolean };
-const defaults: Preferences = { theme: "rose-sage", mode: "system", emoji: true };
-const settingsKey = "budget-tracker-appearance";
-const modes = ["system", "light", "dark"] as const;
-
-const readPreferences = (): Preferences => {
-  try {
-    const raw = JSON.parse(localStorage.getItem(settingsKey) ?? "{}") as Partial<Preferences> | null;
-    return {
-      theme: raw?.theme && Object.hasOwn(themes, raw.theme) ? raw.theme : defaults.theme,
-      mode: raw?.mode && modes.includes(raw.mode) ? raw.mode : defaults.mode,
-      emoji: raw?.emoji !== false,
-    };
-  } catch {
-    return defaults;
-  }
-};
-
 export const usePreferences = () => {
-  const [value, setValue] = useState(defaults);
+  const [value, setValue] = useState<Preferences>(defaultAppearance);
+  const [systemDark, setSystemDark] = useState(false);
   const [ready, setReady] = useState(false);
+  const resolvedMode = resolveAppearanceMode(value.mode, systemDark);
+
   useEffect(() => {
-    setValue(readPreferences());
+    setValue(readAppearance());
+    const media = getAppearanceMedia();
+    const syncMode = () => setSystemDark(media?.matches ?? false);
+    syncMode();
     setReady(true);
-    const sync = (event: StorageEvent) => {
-      if (event.key === settingsKey || event.key === null) setValue(readPreferences());
+    const syncPreferences = (event: StorageEvent) => {
+      if (event.key === appearanceStorageKey || event.key === null) setValue(readAppearance());
     };
-    window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
+    media?.addEventListener("change", syncMode);
+    window.addEventListener("storage", syncPreferences);
+    return () => {
+      media?.removeEventListener("change", syncMode);
+      window.removeEventListener("storage", syncPreferences);
+    };
   }, []);
+
   useEffect(() => {
-    if (!ready) return;
-    const match = window.matchMedia("(prefers-color-scheme: dark)");
-    const update = () => {
-      const root = document.documentElement.dataset;
-      root.theme = value.theme;
-      root.mode = value.mode === "system" ? (match.matches ? "dark" : "light") : value.mode;
-      root.emoji = value.emoji ? "on" : "off";
-    };
-    update();
-    match.addEventListener("change", update);
-    return () => match.removeEventListener("change", update);
-  }, [value, ready]);
+    if (ready) applyAppearance(value, resolvedMode);
+  }, [ready, value, resolvedMode]);
 
   const change = (next: Preferences) => {
     setValue(next);
-    try { localStorage.setItem(settingsKey, JSON.stringify(next)); } catch { /* The active tab still applies the choice. */ }
+    persistAppearance(next);
   };
-  return { value, change };
+  return { value, resolvedMode, change };
 };
-
-export const Emoji = ({ children }: { children: ReactNode }) =>
-  <span className="emoji-tile" data-emoji-icon aria-hidden="true">{children}</span>;
 
 const ModeOptions = ({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) => {
   const track = useRef<HTMLDivElement>(null);
@@ -97,7 +73,7 @@ const ModeOptions = ({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) =>
       </HelpPopover>
     </legend>
     <div className="mode-options" ref={track}>
-      {modes.map((option) => <label className="choice" key={option} ref={mode === option ? selected : undefined}>
+      {appearanceModes.map((option) => <label className="choice" key={option} ref={mode === option ? selected : undefined}>
         <input type="radio" name="mode" checked={mode === option} onChange={() => onChange(option)} />
         {option.charAt(0).toUpperCase() + option.slice(1)}
       </label>)}
@@ -105,7 +81,9 @@ const ModeOptions = ({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) =>
   </fieldset>;
 };
 
-export const Appearance = ({ value, change }: { value: Preferences; change: (value: Preferences) => void }) => {
+export const Appearance = ({ value, resolvedMode, change }: {
+  value: Preferences; resolvedMode: ResolvedMode; change: (value: Preferences) => void;
+}) => {
   const [showPreview, setShowPreview] = useState(false);
   const previewId = useId();
   const previewTitleId = useId();
@@ -117,11 +95,11 @@ export const Appearance = ({ value, change }: { value: Preferences; change: (val
     </button>
     <section className="finance-card appearance-preview" id={previewId} aria-labelledby={previewTitleId} hidden={!showPreview}>
       <h2 id={previewTitleId}>Preview</h2>
-      <div className="finance-hero"><Emoji>💰</Emoji><div><p>Net worth</p><strong className="hero-amount">$24,480.00</strong></div></div>
-      <div className="finance-row"><span className="row-label"><Emoji>🏦</Emoji>Checking</span><strong>$2,680.00</strong></div>
-      <div className="finance-row"><span className="row-label"><Emoji>💳</Emoji>Debt</span><strong>$4,200.00</strong></div>
+      <div className="finance-hero"><DecorativeIcon icon={WalletCards} /><div><p>Net worth</p><strong className="hero-amount">$24,480.00</strong></div></div>
+      <div className="finance-row"><span className="row-label"><DecorativeIcon icon={accountIcons.Checking} />Checking</span><strong>$2,680.00</strong></div>
+      <div className="finance-row"><span className="row-label"><DecorativeIcon icon={accountIcons.Debt} />Debt</span><strong>$4,200.00</strong></div>
     </section>
-    <section className="finance-card">
+    <section className="finance-card appearance-controls" aria-label="Appearance settings">
       <ModeOptions mode={value.mode} onChange={(mode) => change({ ...value, mode })} />
       <fieldset>
         <legend>Color theme</legend>
@@ -129,18 +107,18 @@ export const Appearance = ({ value, change }: { value: Preferences; change: (val
           {Object.entries(themes).map(([id, theme]) => <label className="choice" key={id}>
             <input type="radio" name="theme" checked={value.theme === id} onChange={() => change({ ...value, theme: id as Theme })} />
             {theme.name}
-            <span className="theme-swatches" aria-hidden="true">{theme.swatches.map((color) => <span key={color} style={{ backgroundColor: color }} />)}</span>
+            <span className="theme-swatches" aria-hidden="true">{[theme[resolvedMode].primary, theme[resolvedMode]["primary-soft"]].map((color, index) => <span key={index} style={{ backgroundColor: color }} />)}</span>
           </label>)}
         </div>
       </fieldset>
       <fieldset aria-labelledby="appearance-icons-label">
         <legend className="setting-legend">
           <span id="appearance-icons-label">Icons</span>
-          <HelpPopover label="Icons help">Applies across this device. Labels and status indicators stay visible.</HelpPopover>
+          <HelpPopover label="Icons help">Applies across this device. Navigation, labels, and status indicators stay visible.</HelpPopover>
         </legend>
         <label className="choice">
           <input type="checkbox" checked={value.emoji} onChange={(event) => change({ ...value, emoji: event.target.checked })} />
-          Show emoji icons
+          Show decorative icons
         </label>
       </fieldset>
     </section>

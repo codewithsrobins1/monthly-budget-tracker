@@ -1,12 +1,18 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { ReceiptText, WalletCards, type LucideIcon } from "lucide-react";
 import { accountTypes, parseAccountBalance, type Account, type AccountType } from "../../lib/finance";
-import { Emoji } from "./preferences";
+import { DecorativeIcon, accountIcons } from "./finance-icon";
 
-const accountIcons: Record<AccountType, string> = {
-  checking: "🏦", savings: "🐷", investment: "📈", asset: "🏠", credit: "💳", loan: "🎓",
-};
+const onboardingIcons = {
+  checking: accountIcons.Checking,
+  savings: accountIcons.Savings,
+  investment: accountIcons.Investments,
+  asset: accountIcons["Other assets"],
+  credit: accountIcons.Debt,
+  loan: ReceiptText,
+} satisfies Record<AccountType, LucideIcon>;
 
 export const Onboarding = ({ online, finish, showDemo, signOut }: {
   online: boolean; finish: (records: Account[]) => Promise<void>; showDemo?: () => void; signOut?: () => void;
@@ -47,11 +53,13 @@ export const Onboarding = ({ online, finish, showDemo, signOut }: {
   };
 
   return <main className="onboarding-shell">
-    <section className="finance-card" aria-labelledby="setup-title">
-      <p className="brand">Budget Tracker</p>
-      <p className="step-label">Step {step} of 2</p>
-      <h1 id="setup-title" tabIndex={-1} ref={heading}>{step === 1 ? "What do you have?" : "Add opening balances"}</h1>
-      <p className="muted">{step === 1 ? "Choose the assets and debts you want to track." : "Enter balances for the accounts you want to add now."}</p>
+    <section className="finance-card setup-card" aria-labelledby="setup-title">
+      <header className="setup-heading">
+        <p className="brand"><DecorativeIcon icon={WalletCards} />Budget Tracker</p>
+        <p className="step-label">Step {step} of 2</p>
+        <h1 id="setup-title" tabIndex={-1} ref={heading}>{step === 1 ? "What do you have?" : "Add opening balances"}</h1>
+        <p className="muted">{step === 1 ? "Choose the assets and debts you want to track." : "Enter balances for the accounts you want to add now."}</p>
+      </header>
       <form onSubmit={submit}>
         <fieldset disabled={busy}>
           <legend className="sr-only">{step === 1 ? "Account types" : "Opening balances in US dollars"}</legend>
@@ -60,7 +68,7 @@ export const Onboarding = ({ online, finish, showDemo, signOut }: {
               <input type="checkbox" checked={chosen.includes(type)} onChange={(event) => {
                 const checked = event.target.checked;
                 setChosen((current) => checked ? [...current, type] : current.filter((item) => item !== type));
-              }} /><Emoji>{accountIcons[type]}</Emoji>{accountTypes[type]}
+              }} /><DecorativeIcon icon={onboardingIcons[type]} />{accountTypes[type]}
             </label>)}
           </div> : chosen.map((type) => <div key={type}>
             <label htmlFor={`balance-${type}`}>{accountTypes[type]} <span>(USD)</span></label>
