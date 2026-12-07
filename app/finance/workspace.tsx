@@ -87,8 +87,12 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
   };
 
   const save = async (result: EditorValue) => {
-    if (!dialog || result.kind !== dialog.editor.kind) return;
+    if (!dialog) return;
     const { editor, month } = dialog;
+    const allowed = editor.kind === "new-expense"
+      ? (result.kind === "cost" && month === currentKey) || (result.kind === "expense" && month <= currentKey)
+      : result.kind === editor.kind;
+    if (!allowed) throw new Error("Expense type unavailable for this month.");
     const id = editor.record?.id ?? crypto.randomUUID();
     if (result.kind === "account") await saveRecord(connection, setPreview, "accounts", id, result.value);
     if (result.kind === "cost") await saveRecord(connection, setPreview, "fixed", id, result.value);
@@ -160,8 +164,8 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
     .sort((a, b) => b.id.localeCompare(a.id))[0]?.value.cents;
   const funSpent = sumCents(Object.values(fun.data.days));
   const discretionarySpent = expenses.ready && fun.ready ? sumCents(expenses.entries.map(({ value }) => value)) + funSpent : null;
-  const fixedCostAction = expensesPage && key === currentKey
-    ? <Action onClick={() => opened({ kind: "cost" })}>Add Fixed Cost</Action> : null;
+  const addExpenseAction = expensesPage && !upcoming
+    ? <Action onClick={() => opened({ kind: "new-expense" })}>Add Expense</Action> : null;
 
   const funCard = <FunMoneyCard budget={fun.data.budget} spent={funSpent} ready={fun.ready} onEdit={() => {
     if (fun.ready) setPlan({ kind: "budget", month: period, amount: fun.data.budget });
@@ -174,7 +178,7 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
     }}>Skip to content</a>
     <div className="sidebar">
       <a className="brand" href={pageLink("home")}><Wallet size={24} aria-hidden="true" />Budget Tracker</a>
-      {fixedCostAction && <div className="mobile-fixed-action">{fixedCostAction}</div>}
+      {addExpenseAction && <div className="mobile-fixed-action add-expense-action">{addExpenseAction}</div>}
       <Navigation page={page} />
       {signOut && page !== "appearance" && <button className="button secondary sign-out-action side-sign-out" onClick={signOut}><LogOut size={17} aria-hidden="true" />Sign out</button>}
     </div>
@@ -208,9 +212,7 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
             if (incomeMonths.ready) setPlan({ kind: "income", month: period, amount: income?.cents ?? null, incomeKind: income?.kind, previousIncome: previousFixed });
           }} />
           <section className="expenses-section" aria-labelledby="fixed">
-            <header className="section-heading"><h2 id="fixed" tabIndex={-1}>Fixed Costs</h2>
-              {fixedCostAction && <div className="desktop-fixed-action">{fixedCostAction}</div>}
-            </header>
+            <header className="section-heading"><h2 id="fixed" tabIndex={-1}>Fixed Costs</h2></header>
             {upcoming ? <p className="finance-card muted">Paid status is available when this month begins.</p> : <>
               <DataStatus ready={fixedReady} error={payments.error || (key === currentKey && fixed.error)} retry={() => { payments.retry(); fixed.retry(); }} online={online} />
               {fixedReady && <FixedCosts costs={fixed.entries} payments={payments.entries} month={key} current={key === currentKey} edit={(record) => opened({ kind: "cost", record })}
@@ -218,15 +220,14 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
             </>}
           </section>
           <section className="expenses-section" aria-labelledby="discretionary">
-            <header className="section-heading"><h2 id="discretionary" tabIndex={-1}>Discretionary</h2>
-              {!upcoming && <Action onClick={() => opened({ kind: "expense" })}>Add expense</Action>}
-            </header>
+            <header className="section-heading"><h2 id="discretionary" tabIndex={-1}>Discretionary</h2></header>
             <DataStatus {...expenses} online={online} />
             <DataStatus {...fun} online={online} />
             {expenses.ready ? <Discretionary expenses={expenses.entries} spent={discretionarySpent} edit={(record) => opened({ kind: "expense", record })}>
               {funCard}
             </Discretionary> : funCard}
           </section>
+          {addExpenseAction && <div className="desktop-fixed-action add-expense-action">{addExpenseAction}</div>}
         </>}
         {page === "fun" && <div className="fun-page"><Calendar key={key} today={now} month={period} online={online} navigate={changePeriod} monthData={fun}
           write={(day, value) => writeFun(key, day, value)} /></div>}

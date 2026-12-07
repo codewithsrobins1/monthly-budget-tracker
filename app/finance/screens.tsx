@@ -106,21 +106,28 @@ export const Discretionary = ({ expenses, spent, edit, children }: {
 
 export type Editor =
   | { kind: "account"; record?: Entry<Account> }
-  | { kind: "cost"; record?: Entry<FixedCost> }
-  | { kind: "expense"; record?: Entry<Expense> };
+  | { kind: "cost"; record: Entry<FixedCost> }
+  | { kind: "expense"; record: Entry<Expense> }
+  | { kind: "new-expense"; record?: never };
 export type EditorValue = { kind: "account"; value: Account } | { kind: "cost"; value: FixedCost } | { kind: "expense"; value: Expense };
 const editorLabel = { account: "account", cost: "fixed cost", expense: "expense" };
 
 export const EditDialog = ({ editor, month, today, online, close, save }: {
   editor: Editor; month: string; today: Date; online: boolean; close: () => void; save: (value: EditorValue) => Promise<void>;
 }) => {
+  const isCurrentMonth = month === monthKey(today);
+  const [category, setCategory] = useState<"cost" | "expense">(isCurrentMonth ? "cost" : "expense");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
+  const isNewExpense = editor.kind === "new-expense";
+  const kind = editor.kind === "new-expense" ? category : editor.kind;
+  const fixedCost = editor.kind === "cost" ? editor.record.value : undefined;
+  const expense = editor.kind === "expense" ? editor.record.value : undefined;
   const name = editor.record?.value.name ?? "";
   const amount = editor.record ? amountInput(editor.record.value.cents) : "";
-  const date = editor.kind === "expense" && editor.record ? editor.record.value.date : month === monthKey(today) ? dateKey(today) : monthFirstDay(month);
+  const date = expense?.date ?? (isCurrentMonth ? dateKey(today) : monthFirstDay(month));
 
   useEffect(() => {
     const node = dialog.current;
@@ -136,20 +143,20 @@ export const EditDialog = ({ editor, month, today, online, close, save }: {
     const displayName = String(fields.get("name") ?? "").trim();
     const amountValue = String(fields.get("amount") ?? "");
     const accountType = String(fields.get("type") ?? "") as AccountType;
-    const cents = editor.kind === "account" ? parseAccountBalance(amountValue, accountType) : parseAmount(amountValue);
+    const cents = kind === "account" ? parseAccountBalance(amountValue, accountType) : parseAmount(amountValue);
     if (!displayName || displayName.length > 80) { setError("Enter a name up to 80 characters."); return; }
-    if (cents === null || (editor.kind !== "account" && cents === 0)) {
-      setError(editor.kind === "account" ? "Enter a valid balance with up to two decimal places." : "Enter an amount above $0 with up to two decimal places.");
+    if (cents === null || (kind !== "account" && cents === 0)) {
+      setError(kind === "account" ? "Enter a valid balance with up to two decimal places." : "Enter an amount above $0 with up to two decimal places.");
       return;
     }
     let result: EditorValue;
-    if (editor.kind === "account") {
+    if (kind === "account") {
       if (!Object.hasOwn(accountTypes, accountType)) { setError("Choose an account type."); return; }
       result = { kind: "account", value: { name: displayName, type: accountType, cents } };
-    } else if (editor.kind === "cost") {
+    } else if (kind === "cost") {
       const dueDay = Number(fields.get("dueDay"));
-      if (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) { setError("Enter a due day from 1 to 31."); return; }
-      result = { kind: "cost", value: { name: displayName, cents, dueDay, startMonth: editor.record?.value.startMonth ?? monthKey(today) } };
+      if (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) { setError("Enter a day of the month from 1 to 31 for the due date."); return; }
+      result = { kind: "cost", value: { name: displayName, cents, dueDay, startMonth: fixedCost?.startMonth ?? monthKey(today) } };
     } else {
       const day = String(fields.get("date") ?? "");
       if (!validDate(day) || day > dateKey(today)) { setError("Enter a valid date up to today."); return; }
@@ -164,24 +171,39 @@ export const EditDialog = ({ editor, month, today, online, close, save }: {
   return <dialog ref={dialog} className="finance-dialog" aria-labelledby={title} onCancel={(event) => { event.preventDefault(); if (!busy) close(); }}>
     <div className="dialog-content">
       <button className="button icon-button close" type="button" aria-label="Close" onClick={close} disabled={busy}><X size={20} /></button>
-      <h2 id={title}>{editor.record ? "Edit" : "Add"} {editorLabel[editor.kind]}</h2>
+      <h2 id={title}>{isNewExpense ? "Add Expense" : (editor.record ? "Edit " : "Add ") + editorLabel[kind]}</h2>
       <form onSubmit={(event) => void submit(event)}>
         <fieldset disabled={busy}>
-          <label htmlFor="entry-name">Name</label><input id="entry-name" name="name" defaultValue={name} maxLength={80} required autoFocus />
+          {isNewExpense && <>
+            <label htmlFor="expense-category">Expense category</label>
+            <select id="expense-category" value={category} onChange={({ target }) => setCategory(target.value === "cost" ? "cost" : "expense")}
+              aria-describedby={isCurrentMonth ? undefined : "expense-category-hint"} autoFocus>
+              <option value="cost" disabled={!isCurrentMonth}>Fixed</option>
+              <option value="expense">Discretionary</option>
+            </select>
+            {!isCurrentMonth && <p className="muted" id="expense-category-hint">Add recurring fixed costs from the current month.</p>}
+          </>}
+          <label htmlFor="entry-name">Name</label><input id="entry-name" name="name" defaultValue={name} maxLength={80} required autoFocus={!isNewExpense} />
           {editor.kind === "account" && <>
             <label htmlFor="account-type">Account type</label>
             <select id="account-type" name="type" defaultValue={editor.record?.value.type ?? "checking"}>
               {Object.entries(accountTypes).map(([type, label]) => <option key={type} value={type}>{label}</option>)}
             </select>
           </>}
-          <label htmlFor="entry-amount">{editor.kind === "account" ? "Current balance (USD)" : "Amount (USD)"}</label>
+          <label htmlFor="entry-amount">{kind === "account" ? "Current balance (USD)" : "Amount (USD)"}</label>
           <input id="entry-amount" name="amount" inputMode="decimal" defaultValue={amount} required />
-          {editor.kind === "cost" && <><label htmlFor="entry-due">Due day</label><input id="entry-due" name="dueDay" type="number" min={1} max={31} defaultValue={editor.record?.value.dueDay ?? 1} required /></>}
-          {editor.kind === "expense" && <>
-            <label htmlFor="entry-date">Date</label><input id="entry-date" name="date" type="date" defaultValue={date} max={dateKey(today)} required />
-            <label htmlFor="entry-note">Note <span>(optional)</span></label><textarea id="entry-note" name="note" defaultValue={editor.record?.value.note} maxLength={300} />
+          {kind === "cost" && <>
+            <label htmlFor="entry-due">Due Date <span>(day of the month)</span></label>
+            <input id="entry-due" name="dueDay" type="number" min={1} max={31} defaultValue={fixedCost?.dueDay ?? 1} required />
           </>}
-          <div className="actions"><button className="button secondary" type="button" onClick={close}>Cancel</button><button className="button primary" disabled={!online}>{editor.record ? "Save changes" : `Add ${editorLabel[editor.kind]}`}</button></div>
+          {kind === "expense" && <>
+            <label htmlFor="entry-date">Date</label><input id="entry-date" name="date" type="date" defaultValue={date} max={dateKey(today)} required />
+            <label htmlFor="entry-note">Note <span>(optional)</span></label><textarea id="entry-note" name="note" defaultValue={expense?.note} maxLength={300} />
+          </>}
+          <div className="actions">
+            <button className="button secondary" type="button" onClick={close}>Cancel</button>
+            <button className="button primary" disabled={!online}>{editor.record ? "Save changes" : isNewExpense ? "Add Expense" : "Add account"}</button>
+          </div>
         </fieldset>
         {busy && <p className="muted" role="status">Saving…</p>}
         {error && <p className="form-error" role="alert">{error}</p>}

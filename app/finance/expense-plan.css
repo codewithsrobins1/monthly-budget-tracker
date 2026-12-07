@@ -1,3 +1,6 @@
+.expenses-section .section-heading h2 { font-size: calc(var(--type-section) + .25rem); }
+.add-expense-action .button { font-size: 1rem; }
+
 .expense-plan-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
