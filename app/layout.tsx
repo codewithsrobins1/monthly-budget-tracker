@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { appearanceBootstrap, appearanceFallbackColor } from "../lib/finance-appearance";
-import { themeCss } from "../lib/finance-themes";
+import { appearanceFallbackColor } from "../lib/finance-appearance";
+import { AppearanceHead } from "./appearance-head";
 import "@fontsource-variable/manrope";
 import "./globals.css";
 import "./finance/finance.css";
@@ -18,8 +18,7 @@ export const viewport: Viewport = { themeColor: appearanceFallbackColor, viewpor
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en" suppressHydrationWarning>
     <head>
-      <style id="finance-theme-tokens" dangerouslySetInnerHTML={{ __html: themeCss }} />
-      <script id="finance-appearance-bootstrap" dangerouslySetInnerHTML={{ __html: appearanceBootstrap }} />
+      <AppearanceHead />
     </head>
     <body>{children}</body>
   </html>;
