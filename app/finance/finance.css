@@ -4,6 +4,7 @@
   --finance-divider: color-mix(in srgb, var(--finance-border) 24%, var(--finance-surface));
   --finance-hover: color-mix(in srgb, var(--finance-primary-soft) 45%, var(--finance-surface));
   --finance-nav-surface: color-mix(in srgb, var(--finance-surface) 96%, var(--finance-primary-soft));
+  --finance-overlay: rgb(0 0 0 / .42);
   --finance-radius-control: .75rem;
   --finance-radius-card: 1.125rem;
   --finance-space-2: .5rem;
@@ -13,6 +14,7 @@
   --finance-space-6: 1.5rem;
   --line: var(--finance-divider);
   --forest: var(--finance-primary);
+  --finance-primary-hover: color-mix(in srgb, var(--finance-primary) 85%, var(--finance-text));
   --green: var(--finance-success);
   --red: var(--finance-danger);
   --background: var(--finance-canvas);
@@ -42,7 +44,7 @@ p, h1, h2, label, .finance-row span, .finance-row strong { overflow-wrap: anywhe
 .muted { color: var(--finance-muted); }
 .button { font-size: .875rem; border-radius: var(--finance-radius-control); }
 .button.primary { color: var(--finance-on-primary); background: var(--finance-primary); }
-.button.primary:hover:enabled { background: color-mix(in srgb, var(--finance-primary) 85%, var(--finance-text)); }
+.button.primary:hover:enabled { background: var(--finance-primary-hover); }
 .button.secondary { color: var(--finance-primary); background: var(--finance-surface); border-color: var(--finance-border); }
 .button.secondary:hover:enabled, .button.quiet:hover:enabled, .button.icon-button:hover:enabled { background: var(--finance-primary-soft); color: var(--finance-primary-soft-text); }
 .button.secondary.sign-out-action { color: var(--finance-danger); border-color: var(--finance-danger); }
@@ -66,7 +68,6 @@ legend { font-weight: 750; margin-bottom: .5rem; }
 .banner { background: var(--finance-accent-soft); color: var(--finance-accent-text); }
 .save-result, .save-result:empty { margin-bottom: 0; }
 dialog { background: var(--finance-surface); color: var(--finance-text); box-shadow: var(--nav-shadow); border-radius: var(--finance-radius-card); }
-dialog::backdrop { background: #1d18216b; }
 .finance-dialog .dialog-content { padding-top: 1.5rem; }
 .finance-dialog h2 { padding-right: 2.25rem; }
 .finance-dialog .actions { flex-wrap: wrap; }
@@ -205,10 +206,12 @@ dialog::backdrop { background: #1d18216b; }
 .fun-page .balance.negative { color: var(--finance-danger); }
 .fun-page .summary-detail dt { color: var(--finance-primary-soft-text); font-size: 1.0625rem; }
 .fun-page .summary-detail dd { font-size: 1.125rem; }
+.fun-page .summary-detail > div + div { border-color: var(--finance-divider); }
 .fun-page .summary .budget-button { background: var(--finance-primary); color: var(--finance-on-primary); white-space: normal; }
 .fun-page .calendar { padding: .75rem; background: var(--finance-surface); border: 1px solid var(--line); border-radius: var(--finance-radius-card); box-shadow: var(--panel-shadow); }
 .fun-page .day { min-width: 0; min-height: 2.75rem; font-size: .875rem; }
 .fun-page .day.locked { color: var(--finance-muted); }
+.fun-page .summary .budget-button:hover:enabled { background: var(--finance-primary-hover); }
 .fun-page .day[aria-current="date"].clear { background: var(--finance-primary); color: var(--finance-on-primary); --mark-color: var(--finance-on-primary); }
 .fun-page .weekday { font-size: .75rem; }
 .fun-page .legend { margin-top: 1rem; }
@@ -246,11 +249,11 @@ dialog::backdrop { background: #1d18216b; }
   .finance-layout--fixed .header-actions { flex-wrap: nowrap; }
   .mobile-fixed-action { display: block; padding-inline: .375rem; }
   .mobile-fixed-action .button { width: 100%; color: var(--finance-on-primary); background: var(--finance-primary); border-color: var(--finance-primary); }
-  .mobile-fixed-action .button:hover:enabled { background: color-mix(in srgb, var(--finance-primary) 85%, var(--finance-text)); color: var(--finance-on-primary); }
+  .mobile-fixed-action .button:hover:enabled { background: var(--finance-primary-hover); color: var(--finance-on-primary); }
   .desktop-fixed-action { display: none; }
 }
 @media (min-width: 56rem) and (hover: hover) and (pointer: fine) {
-  .account-card:hover { box-shadow: var(--panel-shadow), 0 5px 12px #0002; }
+  .account-card:hover { box-shadow: var(--panel-shadow), 0 5px 12px rgb(0 0 0 / .13); }
 }
 @media (min-width: 56rem) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .account-card { transition: translate 160ms ease, box-shadow 160ms ease; }

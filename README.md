@@ -6,7 +6,7 @@ A Next.js PWA for tracking manually entered account balances, recurring bills, d
 - Expenses combines estimated or fixed monthly income, recurring bills, and discretionary spending. New months start with unpaid bills.
 - Expenses and Fun Money share one budget for each month. Fun Money purchases are included in discretionary spending.
 - Fun Money uses the existing monthly budget and daily entries.
-- Appearance offers five themes, System/Light/Dark mode, and a toggle for decorative icons. Appearance preferences are saved on the device.
+- Appearance offers six themes, System/Light/Dark mode, and a toggle for decorative icons. Appearance preferences are saved on the device.
 
 ## Preview locally
 
