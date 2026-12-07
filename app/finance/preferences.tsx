@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, WalletCards } from "lucide-react";
+import { DecorativeIcon, accountIcons } from "./finance-icon";
 import { HelpPopover } from "./help-popover";
 
 export const themes = {
@@ -66,9 +67,6 @@ export const usePreferences = () => {
   return { value, change };
 };
 
-export const Emoji = ({ children }: { children: ReactNode }) =>
-  <span className="emoji-tile" data-emoji-icon aria-hidden="true">{children}</span>;
-
 const ModeOptions = ({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) => {
   const track = useRef<HTMLDivElement>(null);
   const selected = useRef<HTMLLabelElement>(null);
@@ -117,11 +115,11 @@ export const Appearance = ({ value, change }: { value: Preferences; change: (val
     </button>
     <section className="finance-card appearance-preview" id={previewId} aria-labelledby={previewTitleId} hidden={!showPreview}>
       <h2 id={previewTitleId}>Preview</h2>
-      <div className="finance-hero"><Emoji>💰</Emoji><div><p>Net worth</p><strong className="hero-amount">$24,480.00</strong></div></div>
-      <div className="finance-row"><span className="row-label"><Emoji>🏦</Emoji>Checking</span><strong>$2,680.00</strong></div>
-      <div className="finance-row"><span className="row-label"><Emoji>💳</Emoji>Debt</span><strong>$4,200.00</strong></div>
+      <div className="finance-hero"><DecorativeIcon icon={WalletCards} /><div><p>Net worth</p><strong className="hero-amount">$24,480.00</strong></div></div>
+      <div className="finance-row"><span className="row-label"><DecorativeIcon icon={accountIcons.Checking} />Checking</span><strong>$2,680.00</strong></div>
+      <div className="finance-row"><span className="row-label"><DecorativeIcon icon={accountIcons.Debt} />Debt</span><strong>$4,200.00</strong></div>
     </section>
-    <section className="finance-card">
+    <section className="finance-card appearance-controls" aria-label="Appearance settings">
       <ModeOptions mode={value.mode} onChange={(mode) => change({ ...value, mode })} />
       <fieldset>
         <legend>Color theme</legend>
@@ -136,11 +134,11 @@ export const Appearance = ({ value, change }: { value: Preferences; change: (val
       <fieldset aria-labelledby="appearance-icons-label">
         <legend className="setting-legend">
           <span id="appearance-icons-label">Icons</span>
-          <HelpPopover label="Icons help">Applies across this device. Labels and status indicators stay visible.</HelpPopover>
+          <HelpPopover label="Icons help">Applies across this device. Navigation, labels, and status indicators stay visible.</HelpPopover>
         </legend>
         <label className="choice">
           <input type="checkbox" checked={value.emoji} onChange={(event) => change({ ...value, emoji: event.target.checked })} />
-          Show emoji icons
+          Show decorative icons
         </label>
       </fieldset>
     </section>

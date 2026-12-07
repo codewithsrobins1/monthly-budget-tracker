@@ -1,30 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ClipboardCheck, House, LogOut, Settings, ShoppingCart, Sparkles, Wallet } from "lucide-react";
+import { LogOut, Settings, Wallet } from "lucide-react";
 import { dateKey } from "../../lib/budget";
 import { monthKey, monthStart, previewData, sumCents, type Account, type Entry, type Expense, type FixedCost, type Payment, type Profile } from "../../lib/finance";
 import { Calendar } from "./calendar";
+import { Dashboard } from "./dashboard";
+import { Navigation, navigation } from "./navigation";
 import { Onboarding } from "./onboarding";
 import { Appearance, usePreferences } from "./preferences";
 import {
-  Accounts, Action, Dashboard, DataStatus, Discretionary, EditDialog, FixedCosts, MonthPicker,
-  dollars, fixedTotals, pageLink, type Editor, type EditorValue, type FinancePage,
+  Accounts, Action, DataStatus, Discretionary, EditDialog, FixedCosts, MonthPicker,
+  fixedTotals, pageLink, type Editor, type EditorValue, type FinancePage,
 } from "./screens";
 import { completeOnboarding, editExpense, ExpenseEditConflict, saveRecord, useFunMonth, useRecords, type Connection, type FunPreview, type PreviewData } from "./use-finance";
 
-const navigation = [
-  { id: "home", title: "Home", short: "Home", icon: House },
-  { id: "fixed", title: "Fixed Costs", short: "Fixed", icon: ClipboardCheck },
-  { id: "discretionary", title: "Discretionary", short: "Spending", icon: ShoppingCart },
-  { id: "fun", title: "Fun Money", short: "Fun", icon: Sparkles },
-  { id: "accounts", title: "Accounts", short: "Accounts", icon: Wallet },
-  { id: "appearance", title: "Appearance", short: "Appearance", icon: Settings },
-] as const;
-
 const getPage = (): FinancePage => navigation.find(({ id }) => pageLink(id) === window.location.hash)?.id ?? "home";
-type Route = { page: FinancePage; slide: "forward" | "backward" | null };
-const pageOrder = (page: FinancePage) => navigation.findIndex(({ id }) => id === page);
 const expensesPath = (period: string) => `spendingMonths/${period}/expenses`;
 const paymentsPath = (period: string) => `fixedMonths/${period}/payments`;
 
@@ -32,7 +23,7 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
   connection: Connection | null; now: Date; online: boolean;
   preferences: ReturnType<typeof usePreferences>; notice: string; signOut?: () => void;
 }) => {
-  const [{ page, slide }, setRoute] = useState<Route>({ page: "home", slide: null });
+  const [page, setPage] = useState<FinancePage>("home");
   const [selectedPeriods, setSelectedPeriods] = useState<Partial<Record<"fixed" | "discretionary" | "fun", Date>>>({});
   const [preview, setPreview] = useState<PreviewData>({});
   const [funPreview, setFunPreview] = useState<FunPreview>({});
@@ -57,15 +48,11 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
 
   useEffect(() => {
     const update = () => {
-      const next = getPage();
-      setRoute((current) => next === current.page ? current : {
-        page: next,
-        slide: pageOrder(next) > pageOrder(current.page) ? "forward" : "backward",
-      });
+      setPage(getPage());
       setMessage("");
       setActionError("");
     };
-    setRoute({ page: getPage(), slide: null });
+    setPage(getPage());
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
@@ -136,9 +123,6 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
   const active = navigation.find(({ id }) => id === page)!;
   const opened = (next: Editor) => { setMessage(""); setActionError(""); setDialog({ editor: next, month: key }); };
   const fixedReady = key === currentKey ? fixed.ready && payments.ready : payments.ready;
-  const funRemaining = fun.data.budget === null ? null : fun.data.budget - sumCents(Object.values(fun.data.days));
-  const funValue = !fun.ready ? "—" : funRemaining === null ? "Set a budget" :
-    funRemaining < 0 ? dollars(-funRemaining) + " over budget" : dollars(funRemaining) + " left";
   const homeErrors = accounts.error || fixed.error || payments.error || expenses.error || fun.error;
   const retryHome = () => { accounts.retry(); fixed.retry(); payments.retry(); expenses.retry(); fun.retry(); };
 
@@ -154,16 +138,10 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
     <div className="sidebar">
       <a className="brand" href={pageLink("home")}><Wallet size={24} aria-hidden="true" />Budget Tracker</a>
       {fixedCostAction && <div className="mobile-fixed-action">{fixedCostAction}</div>}
-      <nav aria-label="Main">
-        {navigation.map(({ id, title, short, icon: Icon }) => <a key={id} href={pageLink(id)} aria-label={title} aria-current={page === id ? "page" : undefined}
-          className={id === "appearance" ? "nav-link desktop-settings" : "nav-link"}>
-          <Icon size={20} aria-hidden="true" /><span className="nav-full">{title}</span>
-          <span className="nav-short" aria-hidden="true">{short}</span>
-        </a>)}
-      </nav>
+      <Navigation page={page} />
       {signOut && page !== "appearance" && <button className="button secondary sign-out-action side-sign-out" onClick={signOut}><LogOut size={17} aria-hidden="true" />Sign out</button>}
     </div>
-    <main id="main-content" className="finance-main" data-page-slide={slide ?? undefined} aria-labelledby="finance-heading">
+    <main id="main-content" className="finance-main" aria-labelledby="finance-heading">
       <header className="page-header">
         <h1 key={page} ref={heading} id="finance-heading" tabIndex={-1}>{active.title}</h1>
         <div className="header-actions">
@@ -183,7 +161,8 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
           <DataStatus ready={accounts.ready && fixedReady && expenses.ready && fun.ready} error={homeErrors} retry={retryHome} online={online} />
           <Dashboard accounts={accounts.ready ? accounts.entries : null} editAccount={() => opened({ kind: "account" })} period={currentMonth}
             totals={{ fixed: fixedReady ? fixedTotals(fixed.entries, payments.entries, key) : null,
-              spending: expenses.ready ? sumCents(expenses.entries.map(({ value }) => value)) : null, fun: funValue }} />
+              spending: expenses.ready ? sumCents(expenses.entries.map(({ value }) => value)) : null,
+              fun: fun.ready ? { budget: fun.data.budget, spent: sumCents(Object.values(fun.data.days)) } : null }} />
         </>}
         {page === "accounts" && <><DataStatus {...accounts} online={online} />{accounts.ready && <Accounts accounts={accounts.entries} edit={(record) => opened({ kind: "account", record })} />}</>}
         {(page === "fixed" || page === "discretionary") && <MonthPicker month={period} previous={() => changePeriod(-1)} next={() => changePeriod(1)} nextDisabled={key === currentKey} />}

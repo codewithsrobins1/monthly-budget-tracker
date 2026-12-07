@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Pencil, Plus, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Plus, ShoppingCart, X } from "lucide-react";
 import { dateKey, money, monthLabel, parseAmount } from "../../lib/budget";
 import {
-  accountGroups, accountTypeMatches, accountTypes, amountInput, isDebt, monthFirstDay, monthKey,
+  accountGroups, accountTypeMatches, accountTypes, amountInput, monthFirstDay, monthKey,
   parseAccountBalance, sumCents, validDate, type Account, type AccountType, type Entry, type Expense,
   type FixedCost, type Payment,
 } from "../../lib/finance";
-import { Emoji } from "./preferences";
+import { DecorativeIcon, accountIcons } from "./finance-icon";
 
 export const dollars = (cents: number) => money.format(cents / 100);
 export const Action = ({ children, onClick }: { children: ReactNode; onClick: () => void }) =>
@@ -32,59 +32,14 @@ export const MonthPicker = ({ month, next, previous, nextDisabled }: {
 export type FinancePage = "home" | "fixed" | "discretionary" | "fun" | "accounts" | "appearance";
 export const pageLink = (page: FinancePage) => page === "home" ? "#home" : "#" + page;
 
-export const Dashboard = ({ accounts, totals, period, editAccount }: {
-  accounts: Entry<Account>[] | null;
-  totals: { fixed: { paid: number; planned: number } | null; spending: number | null; fun: string };
-  period: Date;
-  editAccount: () => void;
-}) => {
-  const balances = accounts?.map(({ value }) => value);
-  const assets = balances ? sumCents(balances.filter(({ type }) => !isDebt(type))) : null;
-  const debt = balances ? sumCents(balances.filter(({ type }) => isDebt(type))) : null;
-  const display = (value: number | null) => value === null ? "—" : dollars(value);
-  const rows = [
-    { page: "fixed", label: "Fixed costs", emoji: "🗓️", value: totals.fixed ? `${dollars(totals.fixed.paid)} of ${dollars(totals.fixed.planned)} paid` : "—" },
-    { page: "discretionary", label: "Discretionary", emoji: "🛒", value: totals.spending === null ? "—" : dollars(totals.spending) + " spent" },
-    { page: "fun", label: "Fun money", emoji: "🎉", value: totals.fun },
-  ] as const;
-  return <>
-    <div className="finance-hero net-worth">
-      <div className="row-label"><Emoji>💰</Emoji><div><p>Net worth</p><strong className="hero-amount">{display(assets === null || debt === null ? null : assets - debt)}</strong></div></div>
-      <div><p>Assets</p><strong>{display(assets)}</strong></div>
-      <div><p>Debt</p><strong>{display(debt)}</strong></div>
-    </div>
-    <div className="dashboard-columns">
-      <section className="finance-card">
-        <h2>Accounts</h2>
-        {accountGroups.map(({ name, types, emoji }) => {
-          const members = balances?.filter(({ type }) => accountTypeMatches(type, types));
-          if (name === "Other assets" && !members?.length) return null;
-          return <a className="finance-row row-link" href={pageLink("accounts")} key={name}>
-            <span className="row-label"><Emoji>{emoji}</Emoji>{name}</span><strong>{display(members ? sumCents(members) : null)}</strong>
-            <ChevronRight size={16} aria-hidden="true" />
-          </a>;
-        })}
-        <div className="card-action"><Action onClick={editAccount}>Add account</Action></div>
-      </section>
-      <section className="finance-card">
-        <h2>{new Intl.DateTimeFormat("en-US", { month: "long" }).format(period)} spending</h2>
-        {rows.map(({ page, label, value, emoji }) => <a className="finance-row row-link" href={pageLink(page)} key={page}>
-          <span className="row-label"><Emoji>{emoji}</Emoji>{label}</span><strong>{value}</strong>
-          <ChevronRight size={16} aria-hidden="true" />
-        </a>)}
-      </section>
-    </div>
-  </>;
-};
-
 export const Accounts = ({ accounts, edit }: { accounts: Entry<Account>[]; edit: (record: Entry<Account>) => void }) => {
   if (!accounts.length) return <p className="finance-card muted">Add an account to see your balances here and on Home.</p>;
   return <div className="dashboard-columns">
-    {accountGroups.map(({ name, types, emoji }) => {
+    {accountGroups.map(({ name, types }) => {
       const group = accounts.filter(({ value }) => accountTypeMatches(value.type, types));
       if (!group.length) return null;
       return <section className="finance-card account-card" key={name}>
-        <h2 className="row-label"><Emoji>{emoji}</Emoji>{name}</h2>
+        <h2 className="row-label"><DecorativeIcon icon={accountIcons[name]} />{name}</h2>
         {group.map((record) => <button type="button" className="finance-row row-link" key={record.id} onClick={() => edit(record)}>
           <span>{record.value.name}</span><strong>{dollars(record.value.cents)}</strong><Pencil size={16} aria-hidden="true" />
         </button>)}
@@ -109,7 +64,7 @@ export const FixedCosts = ({ costs, payments, month, current, edit, toggle, pend
   const currentCosts = costs.filter(({ value }) => value.startMonth <= month).sort((a, b) => a.value.dueDay - b.value.dueDay || a.value.name.localeCompare(b.value.name));
   const totals = fixedTotals(costs, payments, month);
   return <>
-    <div className="finance-hero sage-hero"><Emoji>🗓️</Emoji><div>
+    <div className="finance-hero sage-hero"><DecorativeIcon icon={CalendarDays} /><div>
       <p>{current ? "Paid this month" : "Recorded payments"}</p>
       <strong className="hero-amount">{dollars(totals.paid)}</strong>{current && <span> of {dollars(totals.planned)}</span>}
     </div></div>
@@ -135,7 +90,7 @@ export const FixedCosts = ({ costs, payments, month, current, edit, toggle, pend
 export const Discretionary = ({ expenses, edit }: { expenses: Entry<Expense>[]; edit: (record: Entry<Expense>) => void }) => {
   const ordered = [...expenses].sort((a, b) => b.value.date.localeCompare(a.value.date) || a.value.name.localeCompare(b.value.name));
   return <>
-    <div className="finance-hero"><Emoji>🛒</Emoji><div><p>Spent this month</p><strong className="hero-amount">{dollars(sumCents(expenses.map(({ value }) => value)))}</strong></div></div>
+    <div className="finance-hero"><DecorativeIcon icon={ShoppingCart} /><div><p>Spent this month</p><strong className="hero-amount">{dollars(sumCents(expenses.map(({ value }) => value)))}</strong></div></div>
     <section className="finance-card" aria-label="Expenses">
       {ordered.map((record) => <button className="finance-row row-link" key={record.id} onClick={() => edit(record)}>
         <span>{record.value.name}<small>{new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(record.value.date + "T12:00:00"))}</small></span>

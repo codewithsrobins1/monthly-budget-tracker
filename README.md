@@ -5,7 +5,7 @@ A Next.js PWA for tracking manually entered account balances, recurring bills, d
 - Home summarizes balances and current-month spending.
 - Fixed Costs keeps separate payment records for each month. New months start unchecked.
 - Fun Money uses the existing monthly budget and daily entries.
-- Appearance offers five themes, System/Light/Dark mode, and an emoji toggle. Appearance preferences are saved on the device.
+- Appearance offers five themes, System/Light/Dark mode, and a toggle for decorative icons. Appearance preferences are saved on the device.
 
 ## Preview locally
 
