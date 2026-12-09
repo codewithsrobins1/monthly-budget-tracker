@@ -7,7 +7,7 @@ type BudgetProgress = { value: number; total: number };
 type DashboardTotals = {
   fixed: { paid: number; planned: number } | null;
   spending: number | null;
-  fun: { spent: number; budget: number | null } | null;
+  fun: { spent: number; budget: number | null; automatic: boolean } | null;
 };
 
 const monthName = new Intl.DateTimeFormat("en-US", { month: "long" });
@@ -34,7 +34,7 @@ export const Dashboard = ({ accounts, totals, period, editAccount }: {
   const debt = balances ? sumCents(balances.filter(({ type }) => isDebt(type))) : null;
   const { fixed, spending, fun } = totals;
   const remaining = !fun || fun.budget === null ? null : fun.budget - fun.spent;
-  const funValue = !fun ? "—" : remaining === null ? "Set a budget"
+  const funValue = !fun ? "—" : remaining === null ? fun.automatic ? "Budget unavailable" : "Set a budget"
     : remaining < 0 ? dollars(-remaining) + " over budget" : dollars(remaining) + " left";
 
   return <div className="dashboard-bento">

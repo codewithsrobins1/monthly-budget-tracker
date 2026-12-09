@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Pencil, Plus, ShoppingCart, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, ShoppingCart, X } from "lucide-react";
 import { dateKey, money, monthLabel, parseAmount } from "../../lib/budget";
 import {
   accountGroups, accountTypeMatches, accountTypes, amountInput, monthFirstDay, monthKey,
@@ -55,6 +55,32 @@ export const fixedTotals = (costs: Entry<FixedCost>[], payments: Entry<Payment>[
   return { paid: paidCents, planned: paidCents + sumCents(outstanding.map(({ value }) => value)) };
 };
 
+const expenseRowLimit = 5;
+const shortExpenseDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+
+const ExpenseList = ({ label, rows, empty }: { label: string; rows: ReactNode[]; empty: string }) => {
+  const [expanded, setExpanded] = useState(false);
+  const moreRows = useId();
+  const remaining = rows.length - expenseRowLimit;
+
+  return <section className="finance-card compact-expense-list" aria-label={label}>
+    {rows.slice(0, expenseRowLimit)}
+    {remaining > 0 && <>
+      <div className="expense-extra-rows" id={moreRows} hidden={!expanded}>
+        {rows.slice(expenseRowLimit)}
+      </div>
+      <div className="expense-disclosure" data-expanded={expanded}>
+        <button className="button quiet" type="button" aria-expanded={expanded} aria-controls={moreRows}
+          onClick={() => setExpanded((open) => !open)}>
+          {expanded ? "See less" : `See more (${remaining})`}
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+      </div>
+    </>}
+    {!rows.length && <p className="muted">{empty}</p>}
+  </section>;
+};
+
 export const FixedCosts = ({ costs, payments, month, current, edit, toggle, pending, online }: {
   costs: Entry<FixedCost>[]; payments: Entry<Payment>[]; month: string; current: boolean;
   edit: (record: Entry<FixedCost>) => void; toggle: (record: Entry<FixedCost>, paid: boolean) => void;
@@ -63,27 +89,33 @@ export const FixedCosts = ({ costs, payments, month, current, edit, toggle, pend
   const paid = new Map(payments.map(({ id, value }) => [id, value]));
   const currentCosts = costs.filter(({ value }) => value.startMonth <= month).sort((a, b) => a.value.dueDay - b.value.dueDay || a.value.name.localeCompare(b.value.name));
   const totals = fixedTotals(costs, payments, month);
+  const rows = current ? currentCosts.map((record) => {
+    const { name, dueDay, cents } = record.value;
+    const payment = paid.get(record.id);
+    const status = payment ? "Paid" : `Due day ${dueDay}`;
+    return <div key={record.id} className={payment ? "finance-row compact-expense-row paid-row" : "finance-row compact-expense-row"}>
+      <label className="row-label paid-label">
+        <input type="checkbox" checked={Boolean(payment)} disabled={!online || pending !== null} onChange={(event) => toggle(record, event.target.checked)}
+          aria-label={`Mark ${name} as ${payment ? "unpaid" : "paid"}`} aria-description={status} />
+        <span className="compact-expense-name" title={name}>{name}</span>
+        <small className="compact-expense-detail" aria-hidden="true">{payment ? "(Paid)" : status}</small>
+      </label>
+      <strong>{dollars(payment?.cents ?? cents)}</strong>
+      <button className="button icon-button" type="button" aria-label={`Edit ${name}`} onClick={() => edit(record)}>
+        <Pencil size={16} aria-hidden="true" />
+      </button>
+    </div>;
+  }) : payments.map(({ id, value }) => <div className="finance-row compact-expense-row" key={id}>
+    <span className="compact-expense-name" title={value.name}>{value.name}</span><strong>{dollars(value.cents)}</strong><span className="muted">(Paid)</span>
+  </div>);
+
   return <>
-    <div className="finance-hero sage-hero"><DecorativeIcon icon={CalendarDays} /><div>
-      <p>{current ? "Paid this month" : "Recorded payments"}</p>
-      <strong className="hero-amount">{dollars(totals.paid)}</strong>{current && <span> of {dollars(totals.planned)} · {dollars(totals.planned - totals.paid)} outstanding</span>}
-    </div></div>
-    <section className="finance-card" aria-label={current ? "Fixed costs" : "Payment history"}>
-      {current ? currentCosts.map((record) => {
-        const payment = paid.get(record.id);
-        return <div key={record.id} className={payment ? "finance-row paid-row" : "finance-row"}>
-          <label className="row-label paid-label">
-            <input type="checkbox" checked={Boolean(payment)} disabled={!online || pending !== null} onChange={(event) => toggle(record, event.target.checked)}
-              aria-label={`Mark ${record.value.name} as ${payment ? "unpaid" : "paid"}`} />
-            <span>{record.value.name}<small>{payment ? "Paid" : `Due day ${record.value.dueDay}`}</small></span>
-          </label>
-          <strong>{dollars(payment?.cents ?? record.value.cents)}</strong>
-          <button className="button icon-button" aria-label={`Edit ${record.value.name}`} onClick={() => edit(record)}><Pencil size={16} aria-hidden="true" /></button>
-        </div>;
-      }) : payments.map(({ id, value }) => <div className="finance-row" key={id}><span>{value.name}</span><strong>{dollars(value.cents)}</strong><span className="muted">Paid</span></div>)}
-      {current && !currentCosts.length && <p className="muted">Add a recurring bill to start tracking fixed costs.</p>}
-      {!current && !payments.length && <p className="muted">No payments were recorded for this month.</p>}
-    </section>
+    <dl className="finance-hero sage-hero fixed-payment-summary">
+      <div><dt>{current ? "Paid this month" : "Recorded payments"}</dt><dd>{dollars(totals.paid)}</dd></div>
+      {current && <div><dt>Outstanding</dt><dd>{dollars(totals.planned - totals.paid)}</dd></div>}
+    </dl>
+    <ExpenseList key={month} label={current ? "Fixed costs" : "Payment history"} rows={rows}
+      empty={current ? "Add a recurring bill to start tracking fixed costs." : "No payments were recorded for this month."} />
   </>;
 };
 
@@ -91,16 +123,20 @@ export const Discretionary = ({ expenses, spent, edit, children }: {
   expenses: Entry<Expense>[]; spent: number | null; edit: (record: Entry<Expense>) => void; children?: ReactNode;
 }) => {
   const ordered = [...expenses].sort((a, b) => b.value.date.localeCompare(a.value.date) || a.value.name.localeCompare(b.value.name));
+  const rows = ordered.map((record) => {
+    const { name, date, cents } = record.value;
+    return <button className="finance-row compact-expense-row row-link" type="button" key={record.id} onClick={() => edit(record)}>
+      <span className="row-label">
+        <span className="compact-expense-name" title={name}>{name}</span>
+        <time className="compact-expense-detail" dateTime={date}>{shortExpenseDate.format(new Date(date + "T12:00:00"))}</time>
+      </span>
+      <strong>{dollars(cents)}</strong><Pencil size={16} aria-hidden="true" />
+    </button>;
+  });
   return <>
     <div className="finance-hero"><DecorativeIcon icon={ShoppingCart} /><div><p>Discretionary spent · includes Fun Money</p><strong className="hero-amount">{spent === null ? "—" : dollars(spent)}</strong></div></div>
+    <ExpenseList label="Discretionary expenses" rows={rows} empty="No other discretionary expenses recorded this month." />
     {children}
-    <section className="finance-card" aria-label="Expenses">
-      {ordered.map((record) => <button className="finance-row row-link" key={record.id} onClick={() => edit(record)}>
-        <span>{record.value.name}<small>{new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(record.value.date + "T12:00:00"))}</small></span>
-        <strong>{dollars(record.value.cents)}</strong><Pencil size={16} aria-hidden="true" />
-      </button>)}
-      {!ordered.length && <p className="muted">No other discretionary expenses recorded this month.</p>}
-    </section>
   </>;
 };
 
