@@ -14,12 +14,17 @@ import {
   Accounts, Action, DataStatus, Discretionary, EditDialog, FixedCosts, MonthPicker,
   fixedTotals, pageLink, type Editor, type EditorValue, type FinancePage,
 } from "./screens";
-import { completeOnboarding, editExpense, emptyFun, ExpenseEditConflict, saveFun, saveRecord, useFunMonth, useRecords, withFunValue, type Connection, type FunPreview, type PreviewData } from "./use-finance";
+import {
+  completeOnboarding, editExpense, emptyFun, ExpenseEditConflict, saveFixedCost, saveFixedPayment, saveFun, saveFunBudget,
+  saveRecord, useFunMonth, useRecords, withFunValue, type Connection, type FunBudget, type FunBudgetSelection, type FunPreview, type PreviewData,
+} from "./use-finance";
 
 const expenseSection = (hash: string) => hash === "#fixed" ? "fixed" : hash === "#discretionary" ? "discretionary" : null;
 const getPage = (hash: string): FinancePage => expenseSection(hash) ? "expenses" : navigation.find(({ id }) => pageLink(id) === hash)?.id ?? "home";
 const incomePath = "incomeMonths";
-type Plan = { kind: "income" | "budget"; month: Date; amount: number | null; incomeKind?: MonthlyPlanAmount["kind"]; previousIncome?: number };
+type Plan =
+  | { kind: "income"; month: Date; amount: number | null; incomeKind?: MonthlyPlanAmount["kind"]; previousIncome?: number }
+  | { kind: "budget"; month: Date };
 const expensesPath = (period: string) => `spendingMonths/${period}/expenses`;
 const paymentsPath = (period: string) => `fixedMonths/${period}/payments`;
 
@@ -49,11 +54,15 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
   const profile = useRecords<Profile>(connection, "settings", preview);
   const onboarded = profile.entries.some(({ id, value }) => id === "profile" && value.onboarded);
   const accounts = useRecords<Account>(connection, "accounts", preview, onboarded && (page === "home" || page === "accounts"));
-  const fixed = useRecords<FixedCost>(connection, "fixed", preview, onboarded && (page === "home" || (expensesPage && key === currentKey)));
-  const payments = useRecords<Payment>(connection, paymentsPath(key), preview, onboarded && (page === "home" || (expensesPage && !upcoming)));
-  const expenses = useRecords<Expense>(connection, expensesPath(key), preview, onboarded && (page === "home" || expensesPage));
-  const incomeMonths = useRecords<MonthlyPlanAmount>(connection, incomePath, preview, onboarded && expensesPage);
   const fun = useFunMonth(connection, key, funPreview, onboarded && (page === "home" || timePage));
+  const automatic = fun.ready && fun.data.budget?.mode === "remaining";
+  const currentPeriod = key === currentKey;
+  const loadBudgetInputs = expensesPage || (page === "fun" && (currentPeriod || automatic)) || (page === "home" && automatic);
+  const fixed = useRecords<FixedCost>(connection, "fixed", preview, onboarded && currentPeriod && (page === "home" || timePage));
+  const payments = useRecords<Payment>(connection, paymentsPath(key), preview, onboarded && (page === "home" || (expensesPage && !upcoming) || (page === "fun" && currentPeriod)));
+  const expenses = useRecords<Expense>(connection, expensesPath(key), preview, onboarded && (page === "home" || loadBudgetInputs));
+  const incomeMonths = useRecords<MonthlyPlanAmount>(connection, incomePath, preview, onboarded && loadBudgetInputs);
+  const previewState = { preview, setPreview, setFunPreview };
 
   useEffect(() => {
     const update = () => {
@@ -83,7 +92,7 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
 
   const showDemo = () => {
     setPreview({ ...previewData(now), settings: { profile: { onboarded: true } } });
-    setFunPreview({ [currentKey]: { budget: 25000, days: { [dateKey(now)]: { cents: 7000, note: "Sample entry" } } } });
+    setFunPreview({ [currentKey]: { budget: { mode: "manual", cents: 25000 }, days: { [dateKey(now)]: { cents: 7000, note: "Sample entry" } } } });
   };
 
   const save = async (result: EditorValue) => {
@@ -92,10 +101,10 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
     const allowed = editor.kind === "new-expense"
       ? (result.kind === "cost" && month === currentKey) || (result.kind === "expense" && month <= currentKey)
       : result.kind === editor.kind;
-    if (!allowed) throw new Error("Expense type unavailable for this month.");
+    if (!allowed || (result.kind === "cost" && month !== currentKey)) throw new Error("Expense type unavailable for this month.");
     const id = editor.record?.id ?? crypto.randomUUID();
     if (result.kind === "account") await saveRecord(connection, setPreview, "accounts", id, result.value);
-    if (result.kind === "cost") await saveRecord(connection, setPreview, "fixed", id, result.value);
+    if (result.kind === "cost") await saveFixedCost(connection, previewState, month, id, result.value);
     if (result.kind === "expense") {
       const target = expensesPath(result.value.date.slice(0, 7));
       try {
@@ -112,7 +121,7 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
     setMessage(result.kind === "expense" && result.value.date.slice(0, 7) !== month ? "Expense saved to its selected month." : "Changes saved.");
   };
 
-  const writeFun = async (month: string, day: string | null, value: number | DayEntry | null) => {
+  const writeFun = async (month: string, day: string, value: DayEntry | null) => {
     if (connection) {
       if (!navigator.onLine) throw new Error("Offline");
       await saveFun(connection, month, day, value);
@@ -122,12 +131,10 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
     }
   };
 
-  const savePlan = async (value: MonthlyPlanAmount) => {
-    if (!plan) return;
-    const month = monthKey(plan.month);
-    if (plan.kind === "income") await saveRecord(connection, setPreview, incomePath, month, value);
-    else await writeFun(month, null, value.cents);
-    setMessage(plan.kind === "income" ? "Income saved." : "Fun Money budget saved.");
+  const saveIncome = async (value: MonthlyPlanAmount) => {
+    if (plan?.kind !== "income") return;
+    await saveRecord(connection, setPreview, incomePath, monthKey(plan.month), value);
+    setMessage("Income saved.");
   };
 
   const toggle = async (record: Entry<FixedCost>, paid: boolean) => {
@@ -136,8 +143,8 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
     setMessage("");
     setActionError("");
     try {
-      const { name, cents } = record.value;
-      await saveRecord(connection, setPreview, paymentsPath(key), record.id, paid ? { name, cents } : null);
+      const { name } = record.value;
+      await saveFixedPayment(connection, previewState, key, record.id, paid);
       setMessage(paid ? `${name} marked paid.` : `${name} marked unpaid.`);
     } catch {
       setActionError("Couldn’t update the payment. Refresh and try again.");
@@ -155,21 +162,50 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
 
   const active = navigation.find(({ id }) => id === page)!;
   const opened = (next: Editor) => { setMessage(""); setActionError(""); setDialog({ editor: next, month: key }); };
-  const fixedReady = key === currentKey ? fixed.ready && payments.ready : payments.ready;
-  const homeErrors = accounts.error || fixed.error || payments.error || expenses.error || fun.error;
-  const retryHome = () => { accounts.retry(); fixed.retry(); payments.retry(); expenses.retry(); fun.retry(); };
-
-  const income = incomeMonths.entries.find(({ id }) => id === key)?.value ?? null;
+  const fixedReady = currentPeriod ? fixed.ready && payments.ready : payments.ready;
+  const fixedPlan = currentPeriod && fixedReady ? fixedTotals(fixed.entries, payments.entries, key) : null;
+  const retryBudgetInputs = () => { fixed.retry(); payments.retry(); expenses.retry(); incomeMonths.retry(); };
+  const budgetInputError = incomeMonths.error || expenses.error || (currentPeriod && (fixed.error || payments.error));
+  const homeErrors = accounts.error || fixed.error || payments.error || expenses.error || fun.error || (automatic && budgetInputError);
+  const retryHome = () => { accounts.retry(); retryBudgetInputs(); fun.retry(); };
+  const income = incomeMonths.ready ? incomeMonths.entries.find(({ id }) => id === key)?.value ?? null : null;
   const previousFixed = incomeMonths.entries.filter(({ id, value }) => id < key && value.kind === "fixed")
     .sort((a, b) => b.id.localeCompare(a.id))[0]?.value.cents;
   const funSpent = sumCents(Object.values(fun.data.days));
-  const discretionarySpent = expenses.ready && fun.ready ? sumCents(expenses.entries.map(({ value }) => value)) + funSpent : null;
+  const otherDiscretionary = expenses.ready ? sumCents(expenses.entries.map(({ value }) => value)) : null;
+  const discretionarySpent = otherDiscretionary !== null && fun.ready ? otherDiscretionary + funSpent : null;
+  const storedBudget = fun.data.budget;
+  const fixedBasis = currentPeriod ? fixedPlan?.planned ?? null : storedBudget?.mode === "remaining" ? storedBudget.fixedCents : null;
+  const calculatedBudget = income && fixedBasis !== null && otherDiscretionary !== null
+    ? Math.max(0, income.cents - fixedBasis - otherDiscretionary) : null;
+  const budget = !fun.ready ? null : storedBudget?.mode === "remaining" ? calculatedBudget : storedBudget?.cents ?? null;
+  const automaticNotice = !currentPeriod && !automatic ? "Set up Use Remaining Funds from the current month."
+    : budgetInputError ? "Couldn’t load the figures needed to calculate the budget."
+    : !incomeMonths.ready || fixedBasis === null || otherDiscretionary === null ? "Loading the figures needed to calculate the budget…"
+    : !income ? "Set monthly income in Expenses to use remaining funds." : undefined;
+  const budgetNotice = automatic ? automaticNotice ?? (currentPeriod ? "Using remaining funds" : "Using remaining funds with this month’s saved fixed costs") : undefined;
+  const openBudget = () => setPlan({ kind: "budget", month: period });
+  const saveBudget = async (choice: FunBudgetSelection) => {
+    if (plan?.kind !== "budget" || !online) throw new Error("Budget changes are unavailable.");
+    const month = monthKey(plan.month);
+    if (choice.mode === "remaining" && (calculatedBudget === null || (!currentPeriod && !automatic))) {
+      throw new Error("Remaining funds are unavailable.");
+    }
+    if (choice.mode === "remaining" && !currentPeriod && automatic) return;
+    if (connection) {
+      if (!navigator.onLine) throw new Error("Offline");
+      const saved = await saveFunBudget(connection, month, choice);
+      if (month === key) fun.acknowledge(fun.data, null, saved);
+    } else {
+      const saved: FunBudget = choice.mode === "remaining" ? { ...choice, fixedCents: fixedBasis ?? 0 } : choice;
+      setFunPreview((current) => ({ ...current, [month]: withFunValue(current[month] ?? emptyFun, null, saved) }));
+    }
+    setMessage("Fun Money budget saved.");
+  };
   const addExpenseAction = expensesPage && !upcoming
     ? <Action onClick={() => opened({ kind: "new-expense" })}>Add Expense</Action> : null;
 
-  const funCard = <FunMoneyCard budget={fun.data.budget} spent={funSpent} ready={fun.ready} onEdit={() => {
-    if (fun.ready) setPlan({ kind: "budget", month: period, amount: fun.data.budget });
-  }} />;
+  const funCard = <FunMoneyCard budget={budget} spent={funSpent} ready={fun.ready} automatic={automatic} budgetNotice={automatic ? automaticNotice : undefined} onEdit={openBudget} />;
 
   return <div className={expensesPage ? "finance-layout finance-layout--fixed" : "finance-layout"}>
     <a href="#main-content" className="skip-link" onClick={(event) => {
@@ -200,9 +236,8 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
         {page === "home" && <>
           <DataStatus ready={accounts.ready && fixedReady && expenses.ready && fun.ready} error={homeErrors} retry={retryHome} online={online} />
           <Dashboard accounts={accounts.ready ? accounts.entries : null} editAccount={() => opened({ kind: "account" })} period={currentMonth}
-            totals={{ fixed: fixedReady ? fixedTotals(fixed.entries, payments.entries, key) : null,
-              spending: discretionarySpent,
-              fun: fun.ready ? { budget: fun.data.budget, spent: funSpent } : null }} />
+            totals={{ fixed: fixedPlan, spending: discretionarySpent,
+              fun: fun.ready ? { budget, spent: funSpent, automatic } : null }} />
         </>}
         {page === "accounts" && <><DataStatus {...accounts} online={online} />{accounts.ready && <Accounts accounts={accounts.entries} edit={(record) => opened({ kind: "account", record })} />}</>}
         {expensesPage && <>
@@ -223,19 +258,24 @@ export const Workspace = ({ connection, now, online, preferences, notice, signOu
             <header className="section-heading"><h2 id="discretionary" tabIndex={-1}>Discretionary</h2></header>
             <DataStatus {...expenses} online={online} />
             <DataStatus {...fun} online={online} />
-            {expenses.ready ? <Discretionary expenses={expenses.entries} spent={discretionarySpent} edit={(record) => opened({ kind: "expense", record })}>
+            {expenses.ready ? <Discretionary key={key} expenses={expenses.entries} spent={discretionarySpent} edit={(record) => opened({ kind: "expense", record })}>
               {funCard}
             </Discretionary> : funCard}
           </section>
           {addExpenseAction && <div className="desktop-fixed-action add-expense-action">{addExpenseAction}</div>}
         </>}
-        {page === "fun" && <div className="fun-page"><Calendar key={key} today={now} month={period} online={online} navigate={changePeriod} monthData={fun}
-          write={(day, value) => writeFun(key, day, value)} /></div>}
+        {page === "fun" && <>
+          {automatic && budgetInputError && <DataStatus ready={false} error retry={retryBudgetInputs} online={online} />}
+          <div className="fun-page"><Calendar key={key} today={now} month={period} online={online} navigate={changePeriod} monthData={fun}
+            budget={budget} budgetNotice={budgetNotice} openBudget={openBudget} write={(day, value) => writeFun(key, day, value)} /></div>
+        </>}
         {page === "appearance" && <Appearance {...preferences} />}
         <p className="save-result" role="status">{message}</p>
         {actionError && <p className="form-error" role="alert">{actionError}</p>}
       </div>
-      {plan && <MonthlyPlanDialog {...plan} online={online} close={() => setPlan((current) => current === plan ? null : current)} save={savePlan} />}
+      {plan?.kind === "income" && <MonthlyPlanDialog {...plan} online={online} close={() => setPlan((current) => current === plan ? null : current)} save={saveIncome} />}
+      {plan?.kind === "budget" && <MonthlyPlanDialog {...plan} online={online} close={() => setPlan((current) => current === plan ? null : current)}
+        amount={budget} automatic={automatic} calculatedBudget={calculatedBudget} automaticNotice={automaticNotice} save={saveBudget} />}
       {dialog && <EditDialog editor={dialog.editor} month={dialog.month} today={now} online={online} close={() => setDialog(null)} save={save} />}
     </main>
   </div>;

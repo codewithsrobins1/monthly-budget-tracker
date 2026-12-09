@@ -10,6 +10,14 @@ service cloud.firestore {
     function validCents(cents) {
       return cents is int && cents >= 0 && cents <= 99999999999;
     }
+    function validLegacyFunBudget(data) {
+      return exact(['cents']) && validCents(data.cents);
+    }
+    function validFunBudget(data) {
+      return (exact(['mode', 'cents']) && data.mode == 'manual' && validCents(data.cents))
+        || (exact(['mode', 'fixedCents']) && data.mode == 'remaining'
+          && data.fixedCents is int && data.fixedCents >= 0 && data.fixedCents <= 9007199254740991);
+    }
     function positiveCents(cents) {
       return validCents(cents) && cents > 0;
     }
@@ -57,6 +65,15 @@ service cloud.firestore {
         && request.resource.data.dueDay >= 1 && request.resource.data.dueDay <= 31;
     }
 
+    match /users/{uid}/fixedMonths/{month} {
+      allow get: if owns(uid) && monthKey(month);
+      allow create: if owns(uid) && monthKey(month) && exact(['version'])
+        && request.resource.data.version is int && request.resource.data.version == 1;
+      allow update: if owns(uid) && monthKey(month) && exact(['version'])
+        && request.resource.data.version is int && request.resource.data.version <= 9007199254740991
+        && request.resource.data.version == resource.data.version + 1;
+    }
+
     match /users/{uid}/fixedMonths/{month}/payments/{cost} {
       allow read: if owns(uid) && monthKey(month);
       allow delete: if owns(uid) && monthKey(month);
@@ -89,10 +106,11 @@ service cloud.firestore {
 
     match /users/{uid}/months/{month} {
       allow read: if owns(uid);
-      allow create, update: if owns(uid)
-        && monthKey(month)
-        && exact(['cents'])
-        && validCents(request.resource.data.cents);
+      allow create: if owns(uid) && monthKey(month)
+        && (validFunBudget(request.resource.data) || validLegacyFunBudget(request.resource.data));
+      allow update: if owns(uid) && monthKey(month)
+        && (validFunBudget(request.resource.data)
+          || (resource.data.keys().hasOnly(['cents']) && validLegacyFunBudget(request.resource.data)));
       match /days/{day} {
         allow read, delete: if owns(uid);
         allow create, update: if owns(uid)

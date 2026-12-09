@@ -26,3 +26,82 @@
 .monthly-plan-link:hover { text-decoration: underline; text-underline-offset: .2em; }
 .monthly-plan-mode { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: var(--finance-space-2); margin-block-start: var(--finance-space-4); }
 .monthly-plan-dialog .reuse-income { margin-block-start: var(--finance-space-3); text-align: left; }
+
+.fixed-payment-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+  gap: var(--finance-space-3);
+  align-items: start;
+}
+.fixed-payment-summary > div + div {
+  padding-inline-start: var(--finance-space-3);
+  border-inline-start: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+}
+.fixed-payment-summary dt { font-size: .875rem; font-weight: 650; }
+.fixed-payment-summary dd {
+  margin: .25rem 0 0;
+  font-size: clamp(1.125rem, 4vw, 1.5rem);
+  font-weight: 650;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.compact-expense-list { padding: .5rem clamp(.625rem, 3vw, 1.5rem); }
+.compact-expense-list > p { padding-block: .5rem; }
+.compact-expense-row {
+  grid-template-columns: minmax(0, 1fr) max-content auto;
+  gap: clamp(.25rem, 1.75vw, .75rem);
+  min-height: 2.75rem;
+  padding-block: 0;
+}
+.compact-expense-row:last-child { border-bottom: 0; }
+.compact-expense-row .row-label { position: relative; gap: .375rem; }
+.compact-expense-row .paid-label input { flex: none; }
+.compact-expense-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compact-expense-row .compact-expense-detail {
+  flex: none;
+  margin-inline-start: .25rem;
+  font-size: .8125rem;
+  color: var(--finance-muted);
+  white-space: nowrap;
+}
+.paid-row .compact-expense-detail, .compact-expense-row:hover .compact-expense-detail { color: inherit; }
+.compact-expense-row strong { font-size: clamp(.875rem, 3vw, 1rem); white-space: nowrap; }
+.compact-expense-row.row-link { padding-inline-end: .5rem; }
+.expense-disclosure {
+  display: grid;
+  justify-items: center;
+  padding-block: .25rem;
+}
+.expense-disclosure[data-expanded="false"] {
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--finance-primary-soft) 55%, var(--finance-surface)), var(--finance-surface) .875rem);
+}
+.expense-disclosure .button { color: var(--finance-primary); }
+.expense-disclosure[data-expanded="true"] svg { transform: rotate(180deg); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .expense-extra-rows:not([hidden]) { animation: expense-rows-reveal 160ms ease-out; }
+  @keyframes expense-rows-reveal { from { opacity: .65; } }
+}
+@media (max-width: 34rem) {
+  .compact-expense-row .compact-expense-detail {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (max-width: 16.25rem) {
+  .fixed-payment-summary > div + div {
+    padding-inline-start: 0;
+    padding-block-start: var(--finance-space-3);
+    border-inline-start: 0;
+    border-block-start: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  }
+}
+
+.compact-expense-row.paid-row { color: var(--finance-text); background: transparent; }
+.monthly-plan-dialog .choice:has(input[type="checkbox"]) { margin-block: .75rem .375rem; }
+.monthly-plan-dialog .monthly-income-value { margin-block-start: .75rem; }

@@ -4,7 +4,7 @@ A Next.js PWA for tracking manually entered account balances, recurring bills, d
 
 - Home summarizes balances and current-month spending.
 - Expenses combines estimated or fixed monthly income, recurring bills, and discretionary spending. New months start with unpaid bills.
-- Expenses and Fun Money share one budget for each month. Fun Money purchases are included in discretionary spending.
+- Expenses and Fun Money share one budget for each month. Choose a manual amount or use the funds left after planned fixed costs and other discretionary spending. Fun Money purchases count toward the discretionary total and reduce the remaining Fun Money balance.
 - Fun Money uses the existing monthly budget and daily entries.
 - Appearance offers six themes, System/Light/Dark mode, and a toggle for decorative icons. Appearance preferences are saved on the device.
 
@@ -27,7 +27,7 @@ Open http://localhost:3000. With the Firebase settings missing or set to placeho
 
 ## Deploy to Vercel
 
-Publish the updated Firestore rules before rolling out the redesigned client. The Fun Money screens continue to use the existing budget and day document paths.
+Publish the updated Firestore rules before rolling out the redesigned client. The updated rules support the remaining-funds budget mode and monthly fixed-cost revisions. Existing manual budgets and day entries remain compatible.
 
 1. Import the GitHub repository into Vercel. Keep the **Next.js** preset and add the four Firebase variables from `.env.local` to the Production environment before deploying. Next.js includes these public Firebase settings at build time.
 2. In Firebase Authentication, open **Settings → Authorized domains** and add the stable Vercel production hostname, without a scheme or path. Keep the Firebase web app's default `authDomain` value.

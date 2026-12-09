@@ -4,14 +4,16 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Check, ChevronLeft, ChevronRight, LoaderCircle, LockKeyhole, RotateCcw, WalletCards, X } from "lucide-react";
 import { dateKey, dateLabel, money, monthLabel, parseAmount, type DayEntry } from "../../lib/budget";
 import { DecorativeIcon } from "./finance-icon";
-import type { useFunMonth } from "./use-finance";
+import type { FunMonth } from "./use-finance";
 
-type Modal = { kind: "budget" } | { kind: "day" | "spend"; date: Date };
+type Modal = { kind: "day" | "spend"; date: Date };
 const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-export const Calendar = ({ today, month, online, navigate, monthData, write }: {
+export const Calendar = ({ today, month, online, navigate, monthData, budget, budgetNotice, openBudget, write }: {
   today: Date; month: Date; online: boolean; navigate: (step: number) => void;
-  monthData: ReturnType<typeof useFunMonth>; write: (day: string | null, value: number | DayEntry | null) => Promise<void>;
+  monthData: { data: Pick<FunMonth, "days">; ready: boolean; error: boolean; retry: () => void };
+  budget: number | null; budgetNotice?: string; openBudget: () => void;
+  write: (day: string, value: DayEntry | null) => Promise<void>;
 }) => {
   const todayKey = dateKey(today);
   const { data, ready: loaded, error: loadError, retry } = monthData;
@@ -23,9 +25,9 @@ export const Calendar = ({ today, month, online, navigate, monthData, write }: {
   const [busy, setBusy] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const spent = Object.values(data.days).reduce((sum, day) => sum + day.cents, 0);
-  const remaining = data.budget === null ? null : data.budget - spent;
+  const remaining = budget === null ? null : budget - spent;
   const daysInMonth = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const activeDay = modal && modal.kind !== "budget" ? data.days[dateKey(modal.date)] : undefined;
+  const activeDay = modal ? data.days[dateKey(modal.date)] : undefined;
   const dayTitle = activeDay
     ? activeDay.cents > 0 ? "You spent money on this day" : "Congratulations, you saved money today"
     : "Did you spend money today?";
@@ -46,26 +48,26 @@ export const Calendar = ({ today, month, online, navigate, monthData, write }: {
     setError("");
     setStatus("");
     setNote("");
-    setAmount(next.kind === "budget" && data.budget !== null ? (data.budget / 100).toFixed(2) : "");
+    setAmount("");
   }
 
   const close = () => {
     if (!busy) setModal(null);
   }
 
-  const save = async (value: number | DayEntry | null) => {
+  const save = async (value: DayEntry | null) => {
     if (!modal || busy) return;
     if (!online) {
       setError("Reconnect to the internet and try again.");
       return;
     }
-    const day = modal.kind === "budget" ? null : dateKey(modal.date);
-    if (day && day > dateKey(new Date())) return;
+    const day = dateKey(modal.date);
+    if (day > dateKey(new Date())) return;
     setError("");
     setBusy(true);
     try {
       await write(day, value);
-      setStatus(day ? (value === null ? "Day reset." : "Day saved.") : "Budget saved.");
+      setStatus(value === null ? "Day reset." : "Day saved.");
       setModal(null);
     } catch {
       setError("Couldn’t save. Check your connection and try again.");
@@ -79,26 +81,26 @@ export const Calendar = ({ today, month, online, navigate, monthData, write }: {
     if (spendingInvalid) return;
     const cents = parseAmount(amount);
     if (cents === null) {
-      setError("Enter a valid budget with up to two decimal places.");
+      setError("Enter a valid amount with up to two decimal places.");
       return;
     }
-    void save(modal?.kind === "budget" ? cents : { cents, note: note.trim() });
+    void save({ cents, note: note.trim() });
   }
 
   return (
     <>
       <section className="summary" aria-label="Monthly budget">
         <p className="summary-label budget-label"><DecorativeIcon icon={WalletCards} />Remaining Budget</p>
-        <button className="button budget-button" disabled={!online || !loaded} onClick={() => open({ kind: "budget" })}>Set Budget</button>
+        <button className="button budget-button" disabled={!online || !loaded} onClick={openBudget}>Set Budget</button>
         <p className="summary-prompt" role="status">
-          {loaded && !loadError && data.budget === null && "No monthly budget yet. Select Set Budget to get started."}
+          {budgetNotice ?? (loaded && !loadError && budget === null ? "No monthly budget yet. Select Set Budget to get started." : "")}
         </p>
         <p className={remaining === null ? "balance" : remaining < 0 ? "balance negative" : "balance nonnegative"}>
           {remaining === null ? "—" : money.format(remaining / 100)}
         </p>
         <dl className="summary-detail">
           <div><dt>Spent</dt><dd>{loaded ? money.format(spent / 100) : "—"}</dd></div>
-          <div><dt>Monthly Budget</dt><dd>{data.budget === null ? "—" : money.format(data.budget / 100)}</dd></div>
+          <div><dt>Monthly Budget</dt><dd>{budget === null ? "—" : money.format(budget / 100)}</dd></div>
         </dl>
       </section>
       <section className="calendar fun-calendar" aria-labelledby="month-heading" aria-busy={!loaded && !loadError}>
@@ -142,8 +144,8 @@ export const Calendar = ({ today, month, online, navigate, monthData, write }: {
         onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
         {modal && <div className="dialog-content">
           <button className="button icon-button close" aria-label="Close" disabled={busy} onClick={close}><X size={20} /></button>
-          <p className="dialog-context">{modal.kind === "budget" ? monthLabel.format(month) : dateLabel.format(modal.date)}</p>
-          <h2 id="dialog-title">{modal.kind === "budget" ? "What is the monthly budget?" : modal.kind === "spend" ? "How much did you spend?" : dayTitle}</h2>
+          <p className="dialog-context">{dateLabel.format(modal.date)}</p>
+          <h2 id="dialog-title">{modal.kind === "spend" ? "How much did you spend?" : dayTitle}</h2>
           {modal.kind === "day" ? (
             activeDay ? <>
               {activeDay.cents > 0 && <div className="entry-summary">
@@ -175,13 +177,13 @@ export const Calendar = ({ today, month, online, navigate, monthData, write }: {
               aria-invalid={spendingError ? true : undefined} aria-describedby={spendingError ? "spending-amount-error" : undefined}
               required disabled={busy} /></div>
             {spendingError && <p className="form-error" id="spending-amount-error" role="alert">{spendingError}</p>}
-            {modal.kind === "spend" && <><label htmlFor="note">Reason <span>(optional)</span></label>
-              <textarea id="note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} disabled={busy} /></>}
+            <label htmlFor="note">Reason <span>(optional)</span></label>
+            <textarea id="note" value={note} onChange={(event) => setNote(event.target.value)} maxLength={300} disabled={busy} />
             <div className="actions">
-              {modal.kind === "spend" && <button className="button secondary" type="button" disabled={busy} onClick={() => {
+              <button className="button secondary" type="button" disabled={busy} onClick={() => {
                 setError(""); setModal({ kind: "day", date: modal.date });
-              }}>Back</button>}
-              <button className="button primary" disabled={busy || !online || spendingInvalid}>{modal.kind === "budget" ? "Confirm" : "Update Spending"}</button>
+              }}>Back</button>
+              <button className="button primary" disabled={busy || !online || spendingInvalid}>Update Spending</button>
             </div>
           </form>}
           <p className="saving-status" role="status">
