@@ -58,6 +58,7 @@
 .compact-expense-row:last-child { border-bottom: 0; }
 .compact-expense-row .row-label { position: relative; gap: .375rem; }
 .compact-expense-row .paid-label input { flex: none; }
+.fixed-cost-date { flex: none; color: var(--finance-muted); font-size: .8125rem; white-space: nowrap; }
 .compact-expense-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .compact-expense-row .compact-expense-detail {
   flex: none;
@@ -105,3 +106,19 @@
 .compact-expense-row.paid-row { color: var(--finance-text); background: transparent; }
 .monthly-plan-dialog .choice:has(input[type="checkbox"]) { margin-block: .75rem .375rem; }
 .monthly-plan-dialog .monthly-income-value { margin-block-start: .75rem; }
+
+.expenses-overview, .expenses-ledgers { display: grid; gap: var(--finance-space-4); min-width: 0; }
+.expenses-ledgers { align-items: start; }
+.expenses-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; }
+.expenses-overview > .monthly-plan-card { box-shadow: none; }
+.expenses-ledgers .finance-hero { box-shadow: none; }
+.expenses-ledgers .compact-expense-list { box-shadow: none; }
+.variable-summary .hero-amount { font-size: clamp(1.125rem, 4vw, 1.5rem); font-variant-numeric: tabular-nums; margin-block: .25rem; }
+.variable-summary p { font-size: .875rem; }
+.variable-summary small { font-size: .8125rem; }
+@media (min-width: 56rem) {
+  .expenses-ledgers { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--finance-space-6); }
+  .expenses-ledgers .finance-hero { min-height: 8rem; padding-block: 1rem; align-content: center; }
+  .expenses-toolbar .desktop-fixed-action .button { background: var(--finance-primary); color: var(--finance-on-primary); border-color: var(--finance-primary); }
+  .expenses-toolbar .desktop-fixed-action .button:hover:enabled { background: var(--finance-primary-hover); color: var(--finance-on-primary); }
+}

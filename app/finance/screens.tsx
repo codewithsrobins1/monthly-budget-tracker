@@ -38,8 +38,11 @@ export const Accounts = ({ accounts, edit }: { accounts: Entry<Account>[]; edit:
     {accountGroups.map(({ name, types }) => {
       const group = accounts.filter(({ value }) => accountTypeMatches(value.type, types));
       if (!group.length) return null;
-      return <section className="finance-card account-card" key={name}>
-        <h2 className="row-label"><DecorativeIcon icon={accountIcons[name]} />{name}</h2>
+      return <section className="finance-card account-card" key={name} aria-label={name}>
+        <header className="account-card-header">
+          <h2 className="row-label"><DecorativeIcon icon={accountIcons[name]} />{name}</h2>
+          {group.length > 1 && <strong className="account-group-total">{dollars(sumCents(group.map(({ value }) => value)))}</strong>}
+        </header>
         {group.map((record) => <button type="button" className="finance-row row-link" key={record.id} onClick={() => edit(record)}>
           <span>{record.value.name}</span><strong>{dollars(record.value.cents)}</strong><Pencil size={16} aria-hidden="true" />
         </button>)}
@@ -89,16 +92,23 @@ export const FixedCosts = ({ costs, payments, month, current, edit, toggle, pend
   const paid = new Map(payments.map(({ id, value }) => [id, value]));
   const currentCosts = costs.filter(({ value }) => value.startMonth <= month).sort((a, b) => a.value.dueDay - b.value.dueDay || a.value.name.localeCompare(b.value.name));
   const totals = fixedTotals(costs, payments, month);
+  const [year, monthNumber] = month.split("-").map(Number);
+  const lastDay = new Date(year, monthNumber, 0).getDate();
   const rows = current ? currentCosts.map((record) => {
     const { name, dueDay, cents } = record.value;
     const payment = paid.get(record.id);
-    const status = payment ? "Paid" : `Due day ${dueDay}`;
+    const saving = pending.has(record.id);
+    const dueDate = new Date(year, monthNumber - 1, Math.min(dueDay, lastDay));
+    const dueLabel = shortExpenseDate.format(dueDate);
+    const status = payment ? "Paid. Due " + dueLabel : "Due " + dueLabel;
     return <div key={record.id} className={payment ? "finance-row compact-expense-row paid-row" : "finance-row compact-expense-row"}>
       <label className="row-label paid-label">
-        <input type="checkbox" checked={Boolean(payment)} disabled={!online || pending.has(record.id)} onChange={(event) => toggle(record, event.target.checked)}
-          aria-label={`Mark ${name} as ${payment ? "unpaid" : "paid"}`} aria-description={status} />
+        <input type="checkbox" checked={Boolean(payment)} disabled={!online} aria-disabled={saving || undefined}
+          onChange={(event) => { if (!saving) toggle(record, event.target.checked); }}
+          aria-label={`Mark ${name} as ${payment ? "unpaid" : "paid"}`} aria-description={saving ? "Saving payment status. " + status : status} />
+        <time className="fixed-cost-date" dateTime={dateKey(dueDate)}>{dueLabel}<span aria-hidden="true"> –</span></time>
         <span className="compact-expense-name" title={name}>{name}</span>
-        <small className="compact-expense-detail" aria-hidden="true">{payment ? "(Paid)" : status}</small>
+        {(saving || payment) && <small className="compact-expense-detail" aria-hidden="true">{saving ? "Saving…" : "(Paid)"}</small>}
       </label>
       <strong>{dollars(payment?.cents ?? cents)}</strong>
       <button className="button icon-button" type="button" aria-label={`Edit ${name}`} onClick={() => edit(record)}>
@@ -134,7 +144,10 @@ export const VariableCosts = ({ expenses, spent, edit, children }: {
     </button>;
   });
   return <>
-    <div className="finance-hero"><DecorativeIcon icon={ShoppingCart} /><div><p>Variable costs so far · includes Fun Money</p><strong className="hero-amount">{spent === null ? "—" : dollars(spent)}</strong></div></div>
+    <div className="finance-hero variable-summary"><DecorativeIcon icon={ShoppingCart} /><div>
+      <p>Spent this month</p><strong className="hero-amount">{spent === null ? "—" : dollars(spent)}</strong>
+      <small>Includes Fun Money</small>
+    </div></div>
     <ExpenseList label="Variable cost entries" rows={rows} empty="No other variable costs recorded this month." />
     {children}
   </>;

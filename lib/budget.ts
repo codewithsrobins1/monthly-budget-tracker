@@ -1,6 +1,6 @@
 export type DayEntry = { cents: number; note: string };
 export const maxCents = 99_999_999_999;
-export const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+export const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 0, maximumFractionDigits: 0 });
 export const monthLabel = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
 export const dateLabel = new Intl.DateTimeFormat("en-US", { dateStyle: "full" });
 
