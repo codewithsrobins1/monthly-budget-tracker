@@ -95,9 +95,9 @@ export const Appearance = ({ value, resolvedMode, change }: {
     </button>
     <section className="finance-card appearance-preview" id={previewId} aria-labelledby={previewTitleId} hidden={!showPreview}>
       <h2 id={previewTitleId}>Preview</h2>
-      <div className="finance-hero"><DecorativeIcon icon={WalletCards} /><div><p>Net worth</p><strong className="hero-amount">$24,480.00</strong></div></div>
-      <div className="finance-row"><span className="row-label"><DecorativeIcon icon={accountIcons.Checking} />Checking</span><strong>$2,680.00</strong></div>
-      <div className="finance-row"><span className="row-label"><DecorativeIcon icon={accountIcons.Debt} />Debt</span><strong>$4,200.00</strong></div>
+      <div className="finance-hero"><DecorativeIcon icon={WalletCards} /><div><p>Net worth</p><strong className="hero-amount">$24,480</strong></div></div>
+      <div className="finance-row"><span className="row-label"><DecorativeIcon icon={accountIcons.Checking} />Checking</span><strong>$2,680</strong></div>
+      <div className="finance-row"><span className="row-label"><DecorativeIcon icon={accountIcons.Debt} />Debt</span><strong>$4,200</strong></div>
     </section>
     <section className="finance-card appearance-controls" aria-label="Appearance settings">
       <ModeOptions mode={value.mode} onChange={(mode) => change({ ...value, mode })} />

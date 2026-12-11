@@ -148,7 +148,7 @@ export const MonthlyPlanDialog = (props: PlanDialogProps) => {
                 aria-describedby={automaticId + "-help"} />Use Remaining Funds
             </label>
             <p id={automaticId + "-help"} className="muted monthly-plan-note">
-              {props.automaticNotice ?? "Updates with income, planned fixed costs, and other discretionary spending."}
+              {props.automaticNotice ?? "Updates with income, planned fixed costs, and other variable costs."}
             </p>
           </>}
           {automatic ? <div className="monthly-income-value">

@@ -94,9 +94,8 @@ dialog::backdrop { background: var(--finance-overlay); }
 form label { display: block; font-size: .875rem; font-weight: 650; margin: 14px 0 5px; }
 form label span { color: var(--muted); font-weight: 400; }
 .amount-field { position: relative; }
-.amount-field > span { position: absolute; top: 11px; left: 12px; color: var(--muted); }
+.amount-field > span { position: absolute; inset-block-start: 50%; inset-inline-start: .75rem; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 input, textarea { width: 100%; min-height: 44px; border: 1px solid var(--finance-border); border-radius: 9px; padding: 10px 12px; background: var(--finance-surface); color: var(--ink); }
-.amount-field input { padding-left: 28px; }
 textarea { min-height: 80px; resize: vertical; }
 .form-error { margin-top: 10px; }
 .saving-status, .save-result { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: .875rem; font-weight: 650; }
