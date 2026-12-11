@@ -69,7 +69,7 @@ export const Dashboard = ({ accounts, totals, period, editAccount }: {
           value={fixed ? dollars(fixed.paid) + " paid" : "—"}
           detail={fixed && fixed.planned > 0 ? "of " + dollars(fixed.planned) + " planned" : undefined}
           progress={fixed ? { value: fixed.paid, total: fixed.planned } : undefined} />
-        <SpendingCard page="discretionary" label="Discretionary" icon={ShoppingCart}
+        <SpendingCard page="discretionary" label="Variable Costs" icon={ShoppingCart}
           value={spending === null ? "—" : dollars(spending) + " spent"}
           detail="Includes Fun Money" />
         <SpendingCard page="fun" label="Fun money" icon={Wallet} value={funValue}

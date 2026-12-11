@@ -8,7 +8,7 @@ import "./finance/expense-plan.css";
 
 export const metadata: Metadata = {
   title: "Budget Tracker",
-  description: "Track account balances, recurring bills, discretionary spending, and fun money.",
+  description: "Track account balances, recurring bills, variable costs, and fun money.",
   appleWebApp: { capable: true, title: "Budget Tracker", statusBarStyle: "default" },
   icons: { icon: "/icon.png", apple: "/apple-icon.png" },
 };

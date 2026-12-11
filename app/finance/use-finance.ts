@@ -39,7 +39,7 @@ export const useRecords = <T extends object,>(connection: Connection | null, pat
 
   if (!connection) return {
     entries: Object.entries(preview[path] ?? emptyRecords).map(([id, value]) => ({ id, value: value as T })),
-    ready: true, error: false, retry: () => {},
+    ready: true, error: false, retry: () => {}, acknowledge: () => {},
   };
 
   return {
@@ -47,6 +47,14 @@ export const useRecords = <T extends object,>(connection: Connection | null, pat
     ready: snapshot?.key === key && !snapshot.error,
     error: snapshot?.key === key && snapshot.error,
     retry: () => setAttempt((value) => value + 1),
+    acknowledge: (id: string, value: T | null, unchanged: (current: T | undefined) => boolean) => setSnapshot((current) => {
+      if (current?.key !== key || current.error) return current;
+      const existing = current.entries.find((entry) => entry.id === id);
+      if (!unchanged(existing?.value)) return current;
+      const entries = current.entries.filter((entry) => entry.id !== id);
+      if (value) entries.push({ id, value });
+      return { ...current, entries };
+    }),
   };
 };
 
@@ -256,7 +264,7 @@ const saveFixed = async (connection: Connection | null, local: FixedPreview, mon
     const cost = local.preview.fixed?.[id] as FixedCost | undefined;
     const payment = local.preview[path]?.[id] as Payment | undefined;
     const mutation = fixedChange(month, cost, payment, change);
-    if (!mutation) return;
+    if (!mutation) return payment ?? null;
     const { value, delta } = mutation;
     local.setPreview((current) => updatePreview(current, change.kind === "cost" ? "fixed" : path, id, value));
     if (delta !== 0) local.setFunPreview((current) => {
@@ -265,19 +273,19 @@ const saveFixed = async (connection: Connection | null, local: FixedPreview, mon
       const budget: FunBudget = { mode: "remaining", fixedCents: checkedFixedCents(existing.budget.fixedCents + delta) };
       return { ...current, [month]: { ...existing, budget } };
     });
-    return;
+    return value;
   }
 
   const cost = doc(userCollection(connection, "fixed"), id);
   const payment = doc(paymentCollection(connection, month), id);
   const budget = monthRef(connection, month);
   const version = fixedVersionRef(connection, month);
-  await runTransaction(connection.db, async (transaction) => {
+  return runTransaction(connection.db, async (transaction) => {
     const [currentCost, currentPayment, currentBudget, currentVersion] = await Promise.all([
       transaction.get(cost), transaction.get(payment), transaction.get(budget), transaction.get(version),
     ]);
     const mutation = fixedChange(month, currentCost.data() as FixedCost | undefined, currentPayment.data() as Payment | undefined, change);
-    if (!mutation) return;
+    if (!mutation) return (currentPayment.data() as Payment | undefined) ?? null;
     const { value, delta } = mutation;
     const destination = change.kind === "cost" ? cost : payment;
     const previousBudget = normalizeFunBudget(currentBudget.data());
@@ -287,6 +295,7 @@ const saveFixed = async (connection: Connection | null, local: FixedPreview, mon
     if (previousBudget?.mode === "remaining" && delta !== 0) {
       transaction.set(budget, { mode: "remaining", fixedCents: checkedFixedCents(previousBudget.fixedCents + delta) });
     }
+    return value;
   });
 };
 

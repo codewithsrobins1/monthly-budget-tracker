@@ -1,10 +1,10 @@
 # Budget Tracker
 
-A Next.js PWA for tracking manually entered account balances, recurring bills, discretionary spending, and fun money. Google sign-in and Firestore sync financial records across devices. An internet connection is required to make changes to signed-in data.
+A Next.js PWA for tracking manually entered account balances, recurring bills, variable costs, and fun money. Google sign-in and Firestore sync financial records across devices. An internet connection is required to make changes to signed-in data.
 
 - Home summarizes balances and current-month spending.
-- Expenses combines estimated or fixed monthly income, recurring bills, and discretionary spending. New months start with unpaid bills.
-- Expenses and Fun Money share one budget for each month. Choose a manual amount or use the funds left after planned fixed costs and other discretionary spending. Fun Money purchases count toward the discretionary total and reduce the remaining Fun Money balance.
+- Expenses combines estimated or fixed monthly income, recurring bills, and variable costs. New months start with unpaid bills.
+- Expenses and Fun Money share one budget for each month. Choose a manual amount or use the funds left after planned fixed costs and other variable costs. Fun Money purchases count toward the variable cost total and reduce the remaining Fun Money balance.
 - Fun Money uses the existing monthly budget and daily entries.
 - Appearance offers six themes, System/Light/Dark mode, and a toggle for decorative icons. Appearance preferences are saved on the device.
 

@@ -84,7 +84,7 @@ const ExpenseList = ({ label, rows, empty }: { label: string; rows: ReactNode[];
 export const FixedCosts = ({ costs, payments, month, current, edit, toggle, pending, online }: {
   costs: Entry<FixedCost>[]; payments: Entry<Payment>[]; month: string; current: boolean;
   edit: (record: Entry<FixedCost>) => void; toggle: (record: Entry<FixedCost>, paid: boolean) => void;
-  pending: string | null; online: boolean;
+  pending: ReadonlyMap<string, Payment | null>; online: boolean;
 }) => {
   const paid = new Map(payments.map(({ id, value }) => [id, value]));
   const currentCosts = costs.filter(({ value }) => value.startMonth <= month).sort((a, b) => a.value.dueDay - b.value.dueDay || a.value.name.localeCompare(b.value.name));
@@ -95,7 +95,7 @@ export const FixedCosts = ({ costs, payments, month, current, edit, toggle, pend
     const status = payment ? "Paid" : `Due day ${dueDay}`;
     return <div key={record.id} className={payment ? "finance-row compact-expense-row paid-row" : "finance-row compact-expense-row"}>
       <label className="row-label paid-label">
-        <input type="checkbox" checked={Boolean(payment)} disabled={!online || pending !== null} onChange={(event) => toggle(record, event.target.checked)}
+        <input type="checkbox" checked={Boolean(payment)} disabled={!online || pending.has(record.id)} onChange={(event) => toggle(record, event.target.checked)}
           aria-label={`Mark ${name} as ${payment ? "unpaid" : "paid"}`} aria-description={status} />
         <span className="compact-expense-name" title={name}>{name}</span>
         <small className="compact-expense-detail" aria-hidden="true">{payment ? "(Paid)" : status}</small>
@@ -119,7 +119,7 @@ export const FixedCosts = ({ costs, payments, month, current, edit, toggle, pend
   </>;
 };
 
-export const Discretionary = ({ expenses, spent, edit, children }: {
+export const VariableCosts = ({ expenses, spent, edit, children }: {
   expenses: Entry<Expense>[]; spent: number | null; edit: (record: Entry<Expense>) => void; children?: ReactNode;
 }) => {
   const ordered = [...expenses].sort((a, b) => b.value.date.localeCompare(a.value.date) || a.value.name.localeCompare(b.value.name));
@@ -134,8 +134,8 @@ export const Discretionary = ({ expenses, spent, edit, children }: {
     </button>;
   });
   return <>
-    <div className="finance-hero"><DecorativeIcon icon={ShoppingCart} /><div><p>Discretionary spent · includes Fun Money</p><strong className="hero-amount">{spent === null ? "—" : dollars(spent)}</strong></div></div>
-    <ExpenseList label="Discretionary expenses" rows={rows} empty="No other discretionary expenses recorded this month." />
+    <div className="finance-hero"><DecorativeIcon icon={ShoppingCart} /><div><p>Variable costs so far · includes Fun Money</p><strong className="hero-amount">{spent === null ? "—" : dollars(spent)}</strong></div></div>
+    <ExpenseList label="Variable cost entries" rows={rows} empty="No other variable costs recorded this month." />
     {children}
   </>;
 };
@@ -215,7 +215,7 @@ export const EditDialog = ({ editor, month, today, online, close, save }: {
             <select id="expense-category" value={category} onChange={({ target }) => setCategory(target.value === "cost" ? "cost" : "expense")}
               aria-describedby={isCurrentMonth ? undefined : "expense-category-hint"} autoFocus>
               <option value="cost" disabled={!isCurrentMonth}>Fixed</option>
-              <option value="expense">Discretionary</option>
+              <option value="expense">Variable Costs</option>
             </select>
             {!isCurrentMonth && <p className="muted" id="expense-category-hint">Add recurring fixed costs from the current month.</p>}
           </>}
