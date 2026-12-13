@@ -1,0 +1,166 @@
+.page {
+  --paper: #fcfdfb;
+  --ink: #162c22;
+  --body: #3c4b42;
+  --green: #285b45;
+  --green-hover: #1d4735;
+  --sage: #e3ece3;
+  --line: #a6baab;
+  --screen-edge: #c7d5c8;
+  --gutter: clamp(1.125rem, 3.75vw, 3.5rem);
+  --section-space: clamp(2.75rem, 5.6vw, 5.5rem);
+  color-scheme: light;
+  min-block-size: 100svh;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.container {
+  inline-size: min(100%, 94rem);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.masthead {
+  padding-block: 1.15rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.masthead h1 {
+  font-size: clamp(1.125rem, 1.8vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.04em;
+  color: var(--green);
+}
+
+.story {
+  display: grid;
+  gap: var(--section-space);
+  padding-block: clamp(2rem, 5vw, 4.5rem) var(--section-space);
+}
+
+.row {
+  display: grid;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.copy {
+  min-inline-size: 0;
+}
+
+.copy h2 {
+  max-inline-size: 13ch;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2.4rem, 6vw, 5rem);
+  font-weight: 400;
+  line-height: 0.98;
+  letter-spacing: -0.062em;
+  text-wrap: balance;
+}
+
+.copy p {
+  max-inline-size: 36ch;
+  margin-block-start: 1rem;
+  color: var(--body);
+  font-size: clamp(1rem, 1.55vw, 1.25rem);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.row:first-child .copy h2 {
+  font-size: clamp(2.6rem, 6.7vw, 5.5rem);
+}
+
+.screenPanel {
+  display: grid;
+  place-items: center;
+  min-inline-size: 0;
+  margin: 0;
+  padding: clamp(0.875rem, 2.1vw, 2rem);
+  border-radius: clamp(0.875rem, 1.6vw, 1.6rem);
+  background: var(--sage);
+}
+
+.screen,
+.phoneScreen {
+  display: block;
+  inline-size: 100%;
+}
+
+.phoneScreen {
+  inline-size: min(100%, 16.5rem);
+}
+
+.screenPanel img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  border: 1px solid var(--screen-edge);
+  border-radius: 0.8rem;
+  box-shadow: 0 0.65rem 1.85rem rgb(24 54 37 / 0.09);
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  margin-block-start: 1.5rem;
+  padding: 0.6rem 1.15rem;
+  border-radius: 0.65rem;
+  background: var(--green);
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.action:hover {
+  background: var(--green-hover);
+}
+
+.action:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 4px;
+}
+
+.copyright {
+  padding-block: 1rem 1.6rem;
+  border-block-start: 1px solid var(--line);
+  color: var(--body);
+  font-size: 0.875rem;
+}
+
+@media (width < 48rem) {
+  .screen {
+    inline-size: min(100%, 16.5rem);
+  }
+}
+
+@media (width >= 48rem) {
+  .row {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    grid-template-areas: "copy screen";
+    gap: clamp(2rem, 5.25vw, 5rem);
+  }
+
+  .row:nth-of-type(even) {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    grid-template-areas: "screen copy";
+  }
+
+  .copy {
+    grid-area: copy;
+  }
+
+  .screenPanel {
+    grid-area: screen;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .action {
+    transition: background-color 160ms ease;
+  }
+}
